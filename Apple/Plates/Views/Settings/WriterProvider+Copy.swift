@@ -3,7 +3,7 @@ import SwiftUI
 
 /// What the views say about each writer that runs on the cook's own key, and where they link to.
 extension WriterProvider {
-    /// The footer under the picker on the Recipe Writer page.
+    /// The footer under the picker on the Recipe Model page.
     var writerFooter: LocalizedStringKey {
         switch self {
         case .plates: "Writer.Footer.Plates"

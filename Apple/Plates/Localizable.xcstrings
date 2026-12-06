@@ -2149,13 +2149,13 @@
         "en-US" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Recipe Writer"
+            "value" : "Recipe Model"
           }
         },
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "レシピの書き手"
+            "value" : "レシピモデル"
           }
         }
       }

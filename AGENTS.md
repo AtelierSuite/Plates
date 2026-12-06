@@ -72,7 +72,7 @@ only runs with `PLATES_EVAL=1`. The command is in the test's comment.
 
 ## Claude
 
-A cook can pick Claude as the writer in the Recipe Writer page and run it on their own Anthropic
+A cook can pick Claude as the writer in the Recipe Model page and run it on their own Anthropic
 key. While Claude writes, every pass goes to Claude instead of Plates and Apple
 Intelligence, and `ClaudeRole` picks the model: Opus 5.5 writes, edits, and draws icons, Sonnet
 5.5 offers ideas, plans a request, and reads a shared page, and Haiku 5.5 picks an idea, says what
@@ -89,7 +89,7 @@ shows on a dish, sorts lines, and translates. Every role runs at medium effort.
 
 ## GPT 6.1 Sol
 
-GPT is built but not offered: `WriterProvider.offered` leaves it out of the Recipe Writer
+GPT is built but not offered: `WriterProvider.offered` leaves it out of the Recipe Model
 page, and `WriterProvider.current` reads a stored GPT choice as Plates, until it has run
 against OpenAI and its own evals. Once offered, a cook can pick GPT instead and run it on their
 own OpenAI key. It takes every role Claude

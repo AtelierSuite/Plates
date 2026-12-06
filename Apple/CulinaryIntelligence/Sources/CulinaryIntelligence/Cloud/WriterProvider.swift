@@ -14,7 +14,7 @@ public enum WriterProvider: String, CaseIterable, Identifiable, Sendable {
     /// Where the choice is kept, for views that follow it with `@AppStorage`.
     nonisolated public static let selectedKey = "Writer.Provider"
 
-    /// The providers the Recipe Writer page lists. GPT 6.1 Sol is left out until it has been
+    /// The providers the Recipe Model page lists. GPT 6.1 Sol is left out until it has been
     /// run against OpenAI and its own generation and edit evals.
     public static let offered: [WriterProvider] = [.plates, .claude]
 
