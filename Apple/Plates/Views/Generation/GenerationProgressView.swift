@@ -8,6 +8,16 @@ struct GenerationProgressView: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 16) {
+            if let status = progress.status, !status.isEmpty, !progress.isFinished {
+                HStack(spacing: 8) {
+                    ProgressMarker(state: .working)
+                    Text(verbatim: status)
+                        .font(.subheadline)
+                        .foregroundStyle(.secondary)
+                }
+                .animation(.default, value: status)
+            }
+
             VStack(alignment: .leading, spacing: 12) {
                 // A recipe off a web page was written by the page, and has no fixes to sort.
                 row(

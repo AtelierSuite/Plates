@@ -1242,6 +1242,57 @@
         }
       }
     },
+    "Generate.Thread.Dish" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en-US" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Drawing the dish icon"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "料理のアイコンを描いています"
+          }
+        }
+      }
+    },
+    "Generate.Thread.Dish.Done" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en-US" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Toppings chosen"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "トッピングを決めました"
+          }
+        }
+      }
+    },
+    "Generate.Thread.RecipeCounts" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en-US" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$lld ingredients, %2$lld steps"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "材料%1$lld点、手順%2$lld個"
+          }
+        }
+      }
+    },
     "Generate.Title" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -2098,13 +2149,13 @@
         "en-US" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Recipe Writer"
+            "value" : "Recipe Model"
           }
         },
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "レシピの書き手"
+            "value" : "レシピモデル"
           }
         }
       }

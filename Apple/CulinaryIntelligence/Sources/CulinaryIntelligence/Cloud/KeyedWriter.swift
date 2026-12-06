@@ -29,6 +29,16 @@ protocol KeyedWriter: RecipeWriting {
         maximumTokens: Int,
         schema: [String: Any]?
     ) -> AsyncThrowingStream<String, Error>
+
+    /// Runs one multi-turn agent step with tool definitions and returns the model's prose and any
+    /// tool calls it requested.
+    func turn(
+        _ role: WriterRole,
+        system: String,
+        messages: [AgentMessage],
+        tools: [AgentToolDefinition],
+        maximumTokens: Int
+    ) async throws -> AgentReply
 }
 
 /// How many dish icon questions are in flight at once, to stay inside a new account's rate limits.

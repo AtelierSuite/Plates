@@ -101,7 +101,7 @@ struct CookingStepPage: View {
 
     private var timers: some View {
         VStack(spacing: 10) {
-            ForEach(step.durations.prefix(3), id: \.self) { duration in
+            ForEach(step.durations, id: \.self) { duration in
                 if duration == runningDuration, timer.isSet {
                     CookingTimerBar(timer: timer)
                         .shaking(shakes)

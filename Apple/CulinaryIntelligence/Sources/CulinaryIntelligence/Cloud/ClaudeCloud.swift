@@ -110,6 +110,29 @@ final class ClaudeCloud: KeyedWriter {
         } text: { try Self.text(inEvent: $0) }
     }
 
+    func turn(
+        _ role: WriterRole,
+        system: String,
+        messages: [AgentMessage],
+        tools: [AgentToolDefinition],
+        maximumTokens: Int
+    ) async throws -> AgentReply {
+        let body = Self.agentBody(
+            role,
+            system: system,
+            messages: messages,
+            tools: tools,
+            maximumTokens: maximumTokens
+        )
+        let bytes = try await sendRaw(body: body)
+        var accumulator = AgentAccumulator()
+        for try await line in bytes.lines {
+            guard line.hasPrefix("data:") else { continue }
+            try accumulator.consume(event: String(line.dropFirst(5)))
+        }
+        return accumulator.reply
+    }
+
     // MARK: - Requests
 
     private func send(
@@ -120,6 +143,18 @@ final class ClaudeCloud: KeyedWriter {
         maximumTokens: Int,
         schema: [String: Any]?
     ) async throws -> URLSession.AsyncBytes {
+        let body = Self.body(
+            role,
+            system: system,
+            example: example,
+            prompt: prompt,
+            maximumTokens: maximumTokens,
+            schema: schema
+        )
+        return try await sendRaw(body: body)
+    }
+
+    private func sendRaw(body: Data) async throws -> URLSession.AsyncBytes {
         guard UserDefaults.standard.bool(forKey: Plates.allowedKey) else { throw CloudError.notAllowed }
         guard let key = key() else { throw ClaudeError.noKey }
         var request = URLRequest(url: Self.endpoint)
@@ -128,14 +163,7 @@ final class ClaudeCloud: KeyedWriter {
         request.setValue("application/json", forHTTPHeaderField: "Content-Type")
         request.setValue(key, forHTTPHeaderField: "x-api-key")
         request.setValue(Self.version, forHTTPHeaderField: "anthropic-version")
-        request.httpBody = Self.body(
-            role,
-            system: system,
-            example: example,
-            prompt: prompt,
-            maximumTokens: maximumTokens,
-            schema: schema
-        )
+        request.httpBody = body
         let (bytes, response) = try await URLSession.shared.bytes(for: request)
         guard let http = response as? HTTPURLResponse else { throw CloudError.noResponse }
         guard http.statusCode == 200 else {
@@ -179,6 +207,162 @@ final class ClaudeCloud: KeyedWriter {
             "stream": true,
         ]
         return (try? JSONSerialization.data(withJSONObject: object)) ?? Data()
+    }
+
+    /// Multi-turn agent request body with Anthropic tool definitions and tool_use / tool_result
+    /// content blocks. Consecutive tool results are grouped into one user message.
+    nonisolated static func agentBody(
+        _ role: WriterRole,
+        system: String,
+        messages: [AgentMessage],
+        tools: [AgentToolDefinition],
+        maximumTokens: Int
+    ) -> Data {
+        var encodedMessages: [[String: Any]] = []
+        var pendingToolResults: [[String: Any]] = []
+
+        func flushToolResults() {
+            guard !pendingToolResults.isEmpty else { return }
+            encodedMessages.append(["role": "user", "content": pendingToolResults])
+            pendingToolResults = []
+        }
+
+        for message in messages {
+            switch message {
+            case let .user(text):
+                flushToolResults()
+                encodedMessages.append(["role": "user", "content": text])
+            case let .assistant(text, toolCalls):
+                flushToolResults()
+                var blocks: [[String: Any]] = []
+                if !text.isEmpty {
+                    blocks.append(["type": "text", "text": text])
+                }
+                for call in toolCalls {
+                    blocks.append([
+                        "type": "tool_use",
+                        "id": call.id,
+                        "name": call.name,
+                        "input": call.argumentsObject,
+                    ])
+                }
+                encodedMessages.append(["role": "assistant", "content": blocks])
+            case let .toolResult(callID, _, content, isError):
+                var block: [String: Any] = [
+                    "type": "tool_result",
+                    "tool_use_id": callID,
+                    "content": content,
+                ]
+                if isError { block["is_error"] = true }
+                pendingToolResults.append(block)
+            }
+        }
+        flushToolResults()
+
+        let encodedTools: [[String: Any]] = tools.map { tool in
+            [
+                "name": tool.name,
+                "description": tool.description,
+                "input_schema": tool.parametersObject,
+            ]
+        }
+
+        var object: [String: Any] = [
+            "model": role.claudeModel,
+            "max_tokens": maximumTokens + thinkingAllowance,
+            "system": system,
+            "messages": encodedMessages,
+            "output_config": ["effort": effort],
+            "stream": true,
+        ]
+        if !encodedTools.isEmpty {
+            object["tools"] = encodedTools
+        }
+        return (try? JSONSerialization.data(withJSONObject: object)) ?? Data()
+    }
+
+    /// Reads streamed Anthropic SSE events for one agent turn, collecting prose and tool calls.
+    nonisolated struct AgentAccumulator {
+        private var text = ""
+        private var pendingCalls: [Int: (id: String, name: String, arguments: String)] = [:]
+        private var stopReason: AgentReply.StopReason = .endTurn
+
+        var reply: AgentReply {
+            let calls = pendingCalls.keys.sorted().compactMap { index -> AgentToolCall? in
+                guard let call = pendingCalls[index] else { return nil }
+                return AgentToolCall(id: call.id, name: call.name, arguments: call.arguments.isEmpty ? "{}" : call.arguments)
+            }
+            return AgentReply(text: text, toolCalls: calls, stopReason: calls.isEmpty ? stopReason : .toolUse)
+        }
+
+        mutating func consume(event payload: String) throws {
+            guard let data = payload.trimmingCharacters(in: .whitespaces).data(using: .utf8),
+                  let event = try? JSONDecoder().decode(AgentStreamEvent.self, from: data)
+            else { return }
+            switch event.type {
+            case "content_block_start":
+                if event.contentBlock?.type == "tool_use",
+                   let index = event.index,
+                   let id = event.contentBlock?.id,
+                   let name = event.contentBlock?.name {
+                    pendingCalls[index] = (id: id, name: name, arguments: "")
+                }
+            case "content_block_delta":
+                guard let delta = event.delta else { return }
+                if delta.type == "text_delta", let piece = delta.text {
+                    text += piece
+                } else if delta.type == "input_json_delta",
+                          let index = event.index,
+                          let piece = delta.partialJSON,
+                          var call = pendingCalls[index] {
+                    call.arguments += piece
+                    pendingCalls[index] = call
+                }
+            case "message_delta":
+                switch event.delta?.stopReason {
+                case "refusal": throw ClaudeError.refused
+                case "max_tokens": throw CloudError.cutOff
+                case "tool_use": stopReason = .toolUse
+                default: stopReason = .endTurn
+                }
+            case "error":
+                throw ClaudeError.from(status: 0, type: event.error?.type, message: event.error?.message)
+            default:
+                break
+            }
+        }
+    }
+
+    nonisolated private struct AgentStreamEvent: Decodable {
+        struct ContentBlock: Decodable {
+            let type: String?
+            let id: String?
+            let name: String?
+        }
+
+        struct Delta: Decodable {
+            let type: String?
+            let text: String?
+            let partialJSON: String?
+            let stopReason: String?
+
+            enum CodingKeys: String, CodingKey {
+                case type, text
+                case partialJSON = "partial_json"
+                case stopReason = "stop_reason"
+            }
+        }
+
+        let type: String
+        let index: Int?
+        let contentBlock: ContentBlock?
+        let delta: Delta?
+        let error: Failure.Detail?
+
+        enum CodingKeys: String, CodingKey {
+            case type, index, delta, error
+            case contentBlock = "content_block"
+        }
     }
 
     /// The text in one streamed event, if it carries any. Thinking deltas are passed over, a
