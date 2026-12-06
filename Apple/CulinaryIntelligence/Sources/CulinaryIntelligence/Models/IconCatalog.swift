@@ -1631,19 +1631,44 @@ public nonisolated enum IconCatalog {
 
     /// How well one name answers the search text. Of two names found inside the text, the
     /// longer says more, so "ground sichuan peppercorns" is the peppercorns rather than corn.
+    /// ASCII substring checks require word boundaries so "ice" does not match "allspice".
     private static func score(_ candidate: String, against query: String, words: [String]) -> Int {
         if candidate == query {
             return 100
-        } else if candidate.hasPrefix(query) || query.hasPrefix(candidate) {
-            return 60
-        } else if query.contains(candidate) {
-            return 40 + min(candidate.count, 19)
-        } else if candidate.contains(query) {
-            return 40
         }
-        let candidateWords = Set(candidate.split(separator: " ").map(String.init))
-        let shared = candidateWords.intersection(words)
+        let candidateWords = candidate.split(separator: " ").map(String.init)
+        let isASCII = candidate.allSatisfy(\.isASCII) && query.allSatisfy(\.isASCII)
+        if candidate.hasPrefix(query) || query.hasPrefix(candidate) {
+            if !isASCII || candidateWords.first == words.first || candidateWords.contains(where: { $0.hasPrefix(query) }) {
+                return 60
+            }
+        }
+        if isASCII {
+            if containsPhrase(candidateWords, in: words) {
+                return 40 + min(candidate.count, 19)
+            }
+            if containsPhrase(words, in: candidateWords) {
+                return 40
+            }
+        } else {
+            if query.contains(candidate) {
+                return 40 + min(candidate.count, 19)
+            } else if candidate.contains(query) {
+                return 40
+            }
+        }
+        let shared = Set(candidateWords).intersection(words)
         return shared.isEmpty ? 0 : 20 + shared.count
+    }
+
+    private static func containsPhrase(_ needle: [String], in haystack: [String]) -> Bool {
+        guard !needle.isEmpty, needle.count <= haystack.count else { return false }
+        for start in 0...(haystack.count - needle.count) {
+            if Array(haystack[start..<(start + needle.count)]) == needle {
+                return true
+            }
+        }
+        return false
     }
 
     /// Lowercased, punctuation free, and space separated, so `Spring Onions!` and

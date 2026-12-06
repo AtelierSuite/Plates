@@ -231,14 +231,19 @@ extension Step {
         return Array(NSOrderedSet(array: icons).compactMap { $0 as? String }.prefix(limit))
     }
 
-    /// An entry is in the step when the step names it, or names the icon it carries.
+    /// An entry is in the step when the step names it, or names the icon it carries. A multi-word
+    /// name such as "garlic chives" must match all of its significant words so "garlic" alone does
+    /// not add the chives icon.
     private static func matches(_ words: Set<String>, in text: String, name: String, icon: String) -> Bool {
         var names = [name]
         if let asset = IconCatalog.iconName(for: icon) {
             names.append(IconCatalog.displayName(for: asset))
         }
         if names.contains(where: { runsTogether($0) && text.contains($0.lowercased()) }) { return true }
-        return names.flatMap(terms).contains { !unmarked.contains($0) && words.contains($0) }
+        return names.contains { candidate in
+            let parts = terms(in: candidate).filter { !unmarked.contains($0) }
+            return !parts.isEmpty && parts.allSatisfy(words.contains)
+        }
     }
 
     /// Whether some text names an ingredient or tool by the name a recipe lists it under. The
