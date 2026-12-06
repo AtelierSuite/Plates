@@ -45,6 +45,24 @@ enum DraftCheck: String, CaseIterable, Sendable {
         }
     }
 
+    /// What failed, in the reader's language, for the generation thread.
+    var summary: String {
+        switch self {
+        case .title: String(culinary: "Generate.Agent.Check.Title")
+        case .time: String(culinary: "Generate.Agent.Check.Time")
+        case .serves: String(culinary: "Generate.Agent.Check.Serves")
+        case .steps: String(culinary: "Generate.Agent.Check.Steps")
+        case .problems: String(culinary: "Generate.Agent.Check.Problems")
+        case .unusedIngredient: String(culinary: "Generate.Agent.Check.UnusedIngredient")
+        case .unlistedIngredient: String(culinary: "Generate.Agent.Check.UnlistedIngredient")
+        case .missingStarch: String(culinary: "Generate.Agent.Check.MissingStarch")
+        case .salt: String(culinary: "Generate.Agent.Check.Salt")
+        case .sugar: String(culinary: "Generate.Agent.Check.Sugar")
+        case .ovenTemperature: String(culinary: "Generate.Agent.Check.OvenTemperature")
+        case .stepTimes: String(culinary: "Generate.Agent.Check.StepTimes")
+        }
+    }
+
     static let stepRange = 3...8
     static let problemRange = 2...4
 

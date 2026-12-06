@@ -1262,6 +1262,873 @@
         }
       }
     },
+    "Generate.Agent.Check.MissingStarch": {
+      "extractionState": "manual",
+      "localizations": {
+        "en-US": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "the dish's starch is missing"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "主食になる材料がない"
+          }
+        }
+      }
+    },
+    "Generate.Agent.Check.OvenTemperature": {
+      "extractionState": "manual",
+      "localizations": {
+        "en-US": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "an unlikely oven temperature"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "オーブンの温度がおかしい"
+          }
+        }
+      }
+    },
+    "Generate.Agent.Check.Problems": {
+      "extractionState": "manual",
+      "localizations": {
+        "en-US": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "too few or too many tips"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "コツの数が合わない"
+          }
+        }
+      }
+    },
+    "Generate.Agent.Check.Salt": {
+      "extractionState": "manual",
+      "localizations": {
+        "en-US": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "too much salt"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "塩が多すぎる"
+          }
+        }
+      }
+    },
+    "Generate.Agent.Check.Serves": {
+      "extractionState": "manual",
+      "localizations": {
+        "en-US": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "no serving count"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "人数がない"
+          }
+        }
+      }
+    },
+    "Generate.Agent.Check.StepTimes": {
+      "extractionState": "manual",
+      "localizations": {
+        "en-US": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "step times run past the total"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "手順の時間が合計を超えている"
+          }
+        }
+      }
+    },
+    "Generate.Agent.Check.Steps": {
+      "extractionState": "manual",
+      "localizations": {
+        "en-US": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "too few or too many steps"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "手順の数が合わない"
+          }
+        }
+      }
+    },
+    "Generate.Agent.Check.Sugar": {
+      "extractionState": "manual",
+      "localizations": {
+        "en-US": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "too much sugar"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "砂糖が多すぎる"
+          }
+        }
+      }
+    },
+    "Generate.Agent.Check.Time": {
+      "extractionState": "manual",
+      "localizations": {
+        "en-US": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "no total time"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "調理時間がない"
+          }
+        }
+      }
+    },
+    "Generate.Agent.Check.Title": {
+      "extractionState": "manual",
+      "localizations": {
+        "en-US": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "no title"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "料理名がない"
+          }
+        }
+      }
+    },
+    "Generate.Agent.Check.UnlistedIngredient": {
+      "extractionState": "manual",
+      "localizations": {
+        "en-US": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "a step uses an unlisted ingredient"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "材料にないものを使っている"
+          }
+        }
+      }
+    },
+    "Generate.Agent.Check.UnusedIngredient": {
+      "extractionState": "manual",
+      "localizations": {
+        "en-US": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "an ingredient no step uses"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "使われない材料がある"
+          }
+        }
+      }
+    },
+    "Generate.Agent.Language": {
+      "extractionState": "manual",
+      "localizations": {
+        "en-US": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Write the final recipe and ideas in natural Japanese (です・ます). Keep ingredient names identical between the ingredients list and the steps, and use Japanese kitchen units such as 大さじ, 小さじ, g, ml, and °C. Write ranges with から."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "レシピと料理の案はすべて自然な日本語（です・ます調）で書いてください。材料の一覧と手順の中で、材料の呼び名をそろえてください。単位は大さじ、小さじ、g、ml、°Cを使い、範囲は「から」で書きます。"
+          }
+        }
+      }
+    },
+    "Generate.Agent.Revise": {
+      "extractionState": "manual",
+      "localizations": {
+        "en-US": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The cook asked for this change to the recipe: %1$@\nUpdate only what is needed, run validate_recipe, and submit the updated recipe with submit_recipe."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "作る人から次の変更の依頼がありました: %1$@\n必要な箇所だけを更新し、validate_recipeで確かめてからsubmit_recipeで提出してください。"
+          }
+        }
+      }
+    },
+    "Generate.Agent.SelectIdea": {
+      "extractionState": "manual",
+      "localizations": {
+        "en-US": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The cook picked this dish: %1$@ (%2$@). Draft the full recipe, check it with validate_recipe, and submit it with submit_recipe."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "作る人が次の料理を選びました: %1$@（%2$@）。レシピを作成し、validate_recipeで確かめてからsubmit_recipeで提出してください。"
+          }
+        }
+      }
+    },
+    "Generate.Agent.Status.Check": {
+      "extractionState": "manual",
+      "localizations": {
+        "en-US": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Checking the draft"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "下書きを確認しています"
+          }
+        }
+      }
+    },
+    "Generate.Agent.Status.Icons": {
+      "extractionState": "manual",
+      "localizations": {
+        "en-US": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Matching icons"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "アイコンを合わせています"
+          }
+        }
+      }
+    },
+    "Generate.Agent.Status.Ideas": {
+      "extractionState": "manual",
+      "localizations": {
+        "en-US": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Preparing dish ideas"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "料理の案をまとめています"
+          }
+        }
+      }
+    },
+    "Generate.Agent.Status.Ingredients": {
+      "extractionState": "manual",
+      "localizations": {
+        "en-US": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Sorting ingredients"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "材料を整えています"
+          }
+        }
+      }
+    },
+    "Generate.Agent.Status.Library": {
+      "extractionState": "manual",
+      "localizations": {
+        "en-US": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Checking your recipes"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "保存済みのレシピを確認しています"
+          }
+        }
+      }
+    },
+    "Generate.Agent.Status.Method": {
+      "extractionState": "manual",
+      "localizations": {
+        "en-US": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Sorting steps and tips"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "手順とコツを整えています"
+          }
+        }
+      }
+    },
+    "Generate.Agent.Status.Pantry": {
+      "extractionState": "manual",
+      "localizations": {
+        "en-US": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Checking your pantry"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "手元の材料と道具を確認しています"
+          }
+        }
+      }
+    },
+    "Generate.Agent.Status.Shopping": {
+      "extractionState": "manual",
+      "localizations": {
+        "en-US": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Sorting ingredients and tools"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "材料と道具を整えています"
+          }
+        }
+      }
+    },
+    "Generate.Agent.Status.Steps": {
+      "extractionState": "manual",
+      "localizations": {
+        "en-US": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Sorting steps"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "手順を整えています"
+          }
+        }
+      }
+    },
+    "Generate.Agent.Status.Submit": {
+      "extractionState": "manual",
+      "localizations": {
+        "en-US": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Finishing recipe"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "レシピを仕上げています"
+          }
+        }
+      }
+    },
+    "Generate.Agent.Status.Thinking": {
+      "extractionState": "manual",
+      "localizations": {
+        "en-US": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Planning recipe"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "レシピを考えています"
+          }
+        }
+      }
+    },
+    "Generate.Agent.Status.Time": {
+      "extractionState": "manual",
+      "localizations": {
+        "en-US": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Working out the time"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "調理時間を見積もっています"
+          }
+        }
+      }
+    },
+    "Generate.Agent.Status.Title": {
+      "extractionState": "manual",
+      "localizations": {
+        "en-US": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Naming the dish"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "料理名を決めています"
+          }
+        }
+      }
+    },
+    "Generate.Agent.Status.Tools": {
+      "extractionState": "manual",
+      "localizations": {
+        "en-US": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Sorting tools"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "道具を整えています"
+          }
+        }
+      }
+    },
+    "Generate.Agent.Status.Translate": {
+      "extractionState": "manual",
+      "localizations": {
+        "en-US": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Putting the request into English"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "リクエストを英語にしています"
+          }
+        }
+      }
+    },
+    "Generate.Agent.Status.Troubleshooting": {
+      "extractionState": "manual",
+      "localizations": {
+        "en-US": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Sorting tips"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "うまくいかないときのコツを整えています"
+          }
+        }
+      }
+    },
+    "Generate.Agent.Status.Validate": {
+      "extractionState": "manual",
+      "localizations": {
+        "en-US": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Checking amounts and steps"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "分量と手順を確かめています"
+          }
+        }
+      }
+    },
+    "Generate.Agent.Status.Write": {
+      "extractionState": "manual",
+      "localizations": {
+        "en-US": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Writing the recipe"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "レシピを書いています"
+          }
+        }
+      }
+    },
+    "Generate.Agent.Status.WriteAgain": {
+      "extractionState": "manual",
+      "localizations": {
+        "en-US": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Writing the recipe again"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "レシピを書き直しています"
+          }
+        }
+      }
+    },
+    "Generate.Agent.Summary.Checks": {
+      "extractionState": "manual",
+      "localizations": {
+        "en-US": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Did not pass: %1$@"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "満たしていない項目：%1$@"
+          }
+        }
+      }
+    },
+    "Generate.Agent.Summary.Icons": {
+      "extractionState": "manual",
+      "localizations": {
+        "en-US": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Matched %1$lld icons"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "アイコン%1$lld件を確認"
+          }
+        }
+      }
+    },
+    "Generate.Agent.Summary.Ideas": {
+      "extractionState": "manual",
+      "localizations": {
+        "en-US": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Prepared %1$lld ideas"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "料理の案を%1$lld件用意しました"
+          }
+        }
+      }
+    },
+    "Generate.Agent.Summary.IngredientsAndTools": {
+      "extractionState": "manual",
+      "localizations": {
+        "en-US": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$lld ingredients, %2$lld tools"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "材料%1$lld点、道具%2$lld点"
+          }
+        }
+      }
+    },
+    "Generate.Agent.Summary.Invalid": {
+      "extractionState": "manual",
+      "localizations": {
+        "en-US": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Could not read draft"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "下書きを読み取れませんでした"
+          }
+        }
+      }
+    },
+    "Generate.Agent.Summary.Issues": {
+      "extractionState": "manual",
+      "localizations": {
+        "en-US": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$lld issues to fix"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "修正が必要な点が%1$lld件あります"
+          }
+        }
+      }
+    },
+    "Generate.Agent.Summary.Library": {
+      "extractionState": "manual",
+      "localizations": {
+        "en-US": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Found %1$lld saved recipes"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "保存済みレシピ%1$lld件"
+          }
+        }
+      }
+    },
+    "Generate.Agent.Summary.LibraryEmpty": {
+      "extractionState": "manual",
+      "localizations": {
+        "en-US": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No matching saved recipes"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "該当するレシピはありません"
+          }
+        }
+      }
+    },
+    "Generate.Agent.Summary.Lines": {
+      "extractionState": "manual",
+      "localizations": {
+        "en-US": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$lld lines written"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$lld行書きました"
+          }
+        }
+      }
+    },
+    "Generate.Agent.Summary.Minutes": {
+      "extractionState": "manual",
+      "localizations": {
+        "en-US": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "About %1$lld minutes"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "約%1$lld分"
+          }
+        }
+      }
+    },
+    "Generate.Agent.Summary.Pantry": {
+      "extractionState": "manual",
+      "localizations": {
+        "en-US": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$lld ingredients, %2$lld tools"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "材料%1$lld点、道具%2$lld点"
+          }
+        }
+      }
+    },
+    "Generate.Agent.Summary.PantryEmpty": {
+      "extractionState": "manual",
+      "localizations": {
+        "en-US": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No pantry items listed"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "在庫は登録されていません"
+          }
+        }
+      }
+    },
+    "Generate.Agent.Summary.Sorting": {
+      "extractionState": "manual",
+      "localizations": {
+        "en-US": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$lld of %2$lld: %3$@"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%2$lld件中%1$lld件目：%3$@"
+          }
+        }
+      }
+    },
+    "Generate.Agent.Summary.Steps": {
+      "extractionState": "manual",
+      "localizations": {
+        "en-US": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$lld steps"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "手順%1$lld個"
+          }
+        }
+      }
+    },
+    "Generate.Agent.Summary.StepsAndNotes": {
+      "extractionState": "manual",
+      "localizations": {
+        "en-US": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$lld steps, %2$lld tips"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "手順%1$lld個、コツ%2$lld個"
+          }
+        }
+      }
+    },
+    "Generate.Agent.Summary.Valid": {
+      "extractionState": "manual",
+      "localizations": {
+        "en-US": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Passed all checks"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "すべての確認を通過しました"
+          }
+        }
+      }
+    },
+    "Generate.Agent.User.AnyDish": {
+      "extractionState": "manual",
+      "localizations": {
+        "en-US": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Something I can cook tonight"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "今夜作れる料理"
+          }
+        }
+      }
+    },
     "Generate.Error.Empty": {
       "extractionState": "manual",
       "localizations": {

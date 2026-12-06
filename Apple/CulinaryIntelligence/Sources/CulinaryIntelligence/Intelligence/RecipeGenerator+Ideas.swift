@@ -126,9 +126,18 @@ extension RecipeGenerator {
     /// picks do not have cannot, since Gemma, held to the list, writes it without one.
     private func canMake(_ request: GenerationRequest) async throws -> Bool {
         guard !request.ingredients.isEmpty || !request.tools.isEmpty else { return true }
-        if !request.ingredients.isEmpty, let staples = try await staples(of: request),
-           staples.isDisjoint(with: request.ingredients) {
-            return false
+        if !request.ingredients.isEmpty {
+            let localStarches = DraftCheck.starches(namedIn: request.trimmedDescription)
+            if !localStarches.isEmpty {
+                let missing = localStarches.contains { starch in
+                    guard let assets = Self.staples[starch] else { return false }
+                    return assets.isDisjoint(with: request.ingredients)
+                }
+                if missing { return false }
+            } else if let staples = try await staples(of: request),
+                      staples.isDisjoint(with: request.ingredients) {
+                return false
+            }
         }
         let none = Self.text("Generate.Prompt.Plan.None")
         let ingredients = request.ingredients.prefix(GenerationRequest.listLimit).map(IconCatalog.displayName)

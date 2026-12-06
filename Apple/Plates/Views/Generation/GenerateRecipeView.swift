@@ -27,6 +27,12 @@ struct GenerateRecipeView: View {
     @State private var editor = RecipeAskEditor(observer: GenerationActivity.edit)
     @State private var revision = ""
     @State private var revisionError: String?
+    /// Recipe card tapped from the thread to inspect in full before saving.
+    @State private var inspecting: Recipe?
+    /// Active generation, planning, or revision task, cancelled if the cook taps Cancel.
+    @State private var activeTask: Task<Void, Never>?
+    /// Background dish-toppings refinement, run after the recipe is already on screen.
+    @State private var dishTask: Task<Void, Never>?
     @FocusState private var isDescriptionFocused: Bool
 
     /// Opens with the dish already written in when the cook named one before the sheet came
@@ -40,50 +46,73 @@ struct GenerateRecipeView: View {
     var body: some View {
         NavigationStack {
             Group {
-                if isRevising {
-                    RevisionProgressView(progress: editor.progress)
-                } else if let draft {
-                    RecipeConfirmationView(recipe: ConfirmationRecipe(draft)) {
-                        DishIcon(recipe: draft, size: 168)
-                            .shadow(color: .black.opacity(0.15), radius: 10, y: 5)
-                            .frame(maxWidth: .infinity)
-                    }
-                } else if isGenerating {
-                    progress
-                } else if isPlanning {
-                    planning
-                } else if !ideas.isEmpty {
-                    ideaList
+                if !generator.thread.isEmpty {
+                    AgentThreadView(
+                        items: generator.thread,
+                        isBusy: isBusy,
+                        status: generator.progress.status,
+                        isDeciding: isDeciding,
+                        decisionsRemaining: decisionsRemaining,
+                        decideError: decideError,
+                        onSelectIdea: write,
+                        onDecide: decide,
+                        onOpenRecipe: { inspecting = $0 }
+                    )
                 } else {
                     form
+                }
+            }
+            .navigationDestination(item: $inspecting) { recipe in
+                RecipeConfirmationView(recipe: ConfirmationRecipe(recipe)) {
+                    DishIcon(recipe: recipe, size: 168)
+                        .shadow(color: .black.opacity(0.15), radius: 10, y: 5)
+                        .frame(maxWidth: .infinity)
+                }
+                .navigationTitle(recipe.title)
+                .navigationBarTitleDisplayMode(.inline)
+                .toolbar {
+                    ToolbarItem(placement: .confirmationAction) {
+                        Button("Shared.Save") {
+                            store.save(recipe, isNew: true)
+                            dismiss()
+                        }
+                    }
                 }
             }
             .navigationTitle(title)
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
-                    Button(role: .cancel) { dismiss() }
-                        .disabled(isBusy)
+                    Button(role: .cancel) {
+                        if isBusy {
+                            activeTask?.cancel()
+                            activeTask = nil
+                        } else {
+                            dismiss()
+                        }
+                    }
                 }
                 ToolbarItem(placement: .confirmationAction) {
-                    if let draft {
+                    if let draft, !isBusy {
                         Button("Shared.Save") {
                             store.save(draft, isNew: true)
                             dismiss()
                         }
-                        .disabled(isBusy)
-                    } else if !ideas.isEmpty, !isBusy {
-                        Button("Generate.Ideas.Edit") { ideas = [] }
+                    } else if !generator.thread.isEmpty, !isBusy {
+                        Button("Generate.Ideas.Edit") {
+                            ideas = []
+                            generator.resetThread()
+                        }
                     }
                 }
             }
             .safeAreaBar(edge: .bottom) {
-                if draft != nil {
+                if !generator.thread.isEmpty, !isBusy {
                     RecipeRevisionBar(
                         text: $revision,
-                        isEnabled: editor.isAvailable && !isBusy,
+                        isEnabled: canUseRevisionBar && !isBusy,
                         canSend: canRevise,
-                        send: revise
+                        send: sendFollowUp
                     )
                 }
             }
@@ -103,7 +132,11 @@ struct GenerateRecipeView: View {
         // A pass can take a while, and the sheet is not touched while it runs, so the screen
         // is held awake rather than locking part way through a recipe.
         .onChange(of: isBusy) { UIApplication.shared.isIdleTimerDisabled = isBusy }
-        .onDisappear { UIApplication.shared.isIdleTimerDisabled = false }
+        .onDisappear {
+            activeTask?.cancel()
+            dishTask?.cancel()
+            UIApplication.shared.isIdleTimerDisabled = false
+        }
     }
 
     /// A generated recipe titles itself, so its title is shown as written.
@@ -151,7 +184,7 @@ struct GenerateRecipeView: View {
             }
 
             Button {
-                Task { await start() }
+                start()
             } label: {
                 HStack(spacing: 8) {
                     Image(systemName: "apple.intelligence")
@@ -214,21 +247,88 @@ struct GenerateRecipeView: View {
         revision.trimmingCharacters(in: .whitespacesAndNewlines)
     }
 
-    private var canRevise: Bool {
-        editor.isAvailable && !isBusy && !trimmedRevision.isEmpty
+    private var canUseRevisionBar: Bool {
+        generator.canReviseInSession || editor.isAvailable
     }
 
-    /// The recipe is not saved yet and comes back to this screen to be read, so the changes the
-    /// editor plans are made without a separate review. A failed change leaves the draft as it was.
-    private func revise() {
-        guard let draft, canRevise else { return }
+    private var canRevise: Bool {
+        canUseRevisionBar && !isBusy && !trimmedRevision.isEmpty
+    }
+
+    private var kitchenContext: KitchenContext {
+        KitchenContext(
+            pantryIngredients: Pantry.ingredients,
+            pantryTools: Pantry.tools,
+            libraryTitles: store.recipes.map(\.title)
+        )
+    }
+
+    /// Refines the recipe's dish icon toppings in the background without blocking display.
+    private func present(_ recipe: Recipe) {
+        draft = recipe
+        dishTask?.cancel()
+        let dishToolID = UUID()
+        generator.appendThreadItem(.init(
+            id: dishToolID,
+            kind: .tool(.init(name: "dish", title: String(localized: "Generate.Thread.Dish"), status: .running))
+        ))
+        dishTask = Task {
+            let asked = await Dish.asked(for: recipe)
+            guard !Task.isCancelled, var current = draft, current.id == recipe.id else {
+                generator.updateThreadTool(id: dishToolID, detail: "", status: .failed)
+                return
+            }
+            current.dish = asked
+            draft = current
+            generator.updateThreadTool(id: dishToolID, detail: String(localized: "Generate.Thread.Dish.Done"), status: .done)
+            generator.updateRecipeInThread(current)
+        }
+    }
+
+    /// Sends a follow-up from the bottom bar: revises the current draft when one exists, or
+    /// starts a fresh request in the thread when no draft has been built yet.
+    private func sendFollowUp() {
+        guard canRevise else { return }
         let ask = trimmedRevision
-        Task {
-            if let revised = await editor.revise(draft, request: ask) {
-                self.draft = revised
+        if let draft {
+            revise(draft, ask: ask)
+        } else {
+            revision = ""
+            request.description = ask
+            start()
+        }
+    }
+
+    /// The recipe is not saved yet and stays in the thread to be read, so the changes the
+    /// agent or editor makes are appended right into the history.
+    private func revise(_ current: Recipe, ask: String) {
+        activeTask?.cancel()
+        activeTask = Task {
+            defer { activeTask = nil }
+            if generator.canReviseInSession {
                 revision = ""
-            } else if case let .failed(message) = editor.state {
-                revisionError = message
+                if let revised = await generator.revise(ask) {
+                    present(revised)
+                } else if case let .failed(message) = generator.state {
+                    revisionError = message
+                }
+            } else {
+                revision = ""
+                generator.appendThreadItem(.init(kind: .user(ask)))
+                let editToolID = UUID()
+                generator.appendThreadItem(.init(
+                    id: editToolID,
+                    kind: .tool(.init(name: "edit", title: String(localized: "Edit.Ask.Title"), status: .running))
+                ))
+                if let revised = await editor.revise(current, request: ask) {
+                    generator.updateThreadTool(id: editToolID, detail: revised.title, status: .done)
+                    generator.appendThreadItem(.init(kind: .recipe(revised)))
+                    present(revised)
+                } else if case let .failed(message) = editor.state {
+                    generator.updateThreadTool(id: editToolID, detail: message, status: .failed)
+                    generator.appendThreadItem(.init(kind: .error(message)))
+                    revisionError = message
+                }
             }
         }
     }
@@ -236,22 +336,32 @@ struct GenerateRecipeView: View {
     // MARK: - Ideas
 
     /// Writes the request as asked, or brings up the ideas for it.
-    private func start() async {
+    private func start() {
         decideError = nil
-        guard let plan = await generator.plan(request) else { return }
-        switch plan {
-        case .write:
-            draft = await generator.generate(request)
-        case let .ideas(offered, id):
-            ideas = offered
-            requestID = id
-            decisionsRemaining = await generator.decisionsRemaining()
+        activeTask?.cancel()
+        activeTask = Task {
+            defer { activeTask = nil }
+            guard let outcome = await generator.start(request, context: kitchenContext) else { return }
+            switch outcome {
+            case let .recipe(recipe):
+                present(recipe)
+            case let .ideas(offered, id):
+                ideas = offered
+                requestID = id
+                decisionsRemaining = await generator.decisionsRemaining()
+            }
         }
     }
 
     private func write(_ idea: RecipeIdea) {
         decideError = nil
-        Task { draft = await generator.generate(request, idea: idea) }
+        activeTask?.cancel()
+        activeTask = Task {
+            defer { activeTask = nil }
+            if let recipe = await generator.generate(request, idea: idea, context: kitchenContext) {
+                present(recipe)
+            }
+        }
     }
 
     /// Clef picks for the cook. A pick that fails leaves the list as it was, and the cook can

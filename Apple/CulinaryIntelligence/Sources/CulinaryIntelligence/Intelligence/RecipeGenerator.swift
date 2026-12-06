@@ -190,6 +190,8 @@ public struct GenerationProgress: Equatable, Sendable {
     /// Set when the recipe came off a web page, which has nothing for Gemma to write, so the
     /// sorting is the whole of the work.
     public var readsPage = false
+    /// Live activity description from the recipe agent (such as checking pantry or validating).
+    public var status: String?
 
     public init() {}
 
@@ -203,7 +205,7 @@ public struct GenerationProgress: Equatable, Sendable {
     /// name of its own.
     public var activity: ActivityProgress {
         ActivityProgress(
-            stage: String(localized: stage == .write && isWritingAgain
+            stage: status ?? String(localized: stage == .write && isWritingAgain
                 ? LocalizedStringResource(culinary: "Generate.Progress.Stage.WriteAgain")
                 : stage.title),
             dish: title,
@@ -281,6 +283,10 @@ public final class RecipeGenerator {
         didSet { observer?.runUpdated(progress.activity) }
     }
 
+    /// Chronological thread of the cook's prompts, agent tool calls, offered ideas, and generated
+    /// recipes for the current session.
+    public internal(set) var thread: [AgentThreadItem] = []
+
     /// The sorting passes, which check what was written against the schema line by line.
     let passes = ModelPasses()
 
@@ -298,8 +304,186 @@ public final class RecipeGenerator {
     /// Where the generation eval reads what a run did. Nil in the app.
     var trace: GenerationTrace?
 
+    /// Stateful tool-using agent kept alive for keyed writers (Claude / GPT) so idea selection
+    /// and follow-up revisions continue in the same session.
+    private var agent: RecipeAgent?
+
     public init(observer: (any RunObserver)? = nil) {
         self.observer = observer
+    }
+
+    /// True when an active agent session can apply follow-up revisions with full context.
+    public var canReviseInSession: Bool {
+        agent?.hasSession == true
+    }
+
+    /// What a single call to `start` produces: either a finished recipe or dish ideas to pick from.
+    public enum Outcome: Equatable, Sendable {
+        case recipe(Recipe)
+        case ideas([RecipeIdea], requestID: String)
+    }
+
+    /// Clears the current thread and agent session so the cook can start fresh.
+    public func resetThread() {
+        agent = nil
+        thread = []
+        state = .idle
+    }
+
+    /// Appends an entry to the visible thread (used when an external editor updates a recipe).
+    public func appendThreadItem(_ item: AgentThreadItem) {
+        thread.append(item)
+    }
+
+    /// Updates a tool item in the visible thread by ID.
+    public func updateThreadTool(id: UUID, detail: String, status: AgentThreadItem.ToolEvent.Status) {
+        guard let index = thread.firstIndex(where: { $0.id == id }),
+              case var .tool(event) = thread[index].kind else { return }
+        event.detail = detail
+        event.status = status
+        thread[index].kind = .tool(event)
+    }
+
+    /// The step of a Plates run that is under way, shown as a row in the thread.
+    private var runningStep: UUID?
+
+    private func beginStep(_ name: String, _ title: String) {
+        endStep(detail: "")
+        let id = UUID()
+        runningStep = id
+        thread.append(.init(id: id, kind: .tool(.init(name: name, title: title, status: .running))))
+    }
+
+    private func setStep(detail: String) {
+        guard let runningStep else { return }
+        updateThreadTool(id: runningStep, detail: detail, status: .running)
+    }
+
+    private func endStep(detail: String, status: AgentThreadItem.ToolEvent.Status = .done) {
+        guard let id = runningStep else { return }
+        runningStep = nil
+        updateThreadTool(id: id, detail: detail, status: status)
+    }
+
+    private static func counted(_ key: String.LocalizationValue, _ arguments: CVarArg...) -> String {
+        String(format: String(culinary: key), arguments: arguments)
+    }
+
+    /// Updates the latest matching recipe card in the thread, for example after background dish
+    /// refinement finishes.
+    public func updateRecipeInThread(_ recipe: Recipe) {
+        guard let index = thread.lastIndex(where: {
+            if case let .recipe(existing) = $0.kind { return existing.id == recipe.id }
+            return false
+        }) else { return }
+        thread[index].kind = .recipe(recipe)
+    }
+
+    /// Starts generation for a cook's request. On a keyed writer (Claude / GPT), runs the
+    /// tool-using `RecipeAgent` which can inspect the kitchen, branch to ideas, validate its own
+    /// draft, and submit a structured recipe in one session. On Plates, runs `plan` then `generate`.
+    public func start(_ asked: GenerationRequest, context: KitchenContext = KitchenContext()) async -> Outcome? {
+        if let keyed = WriterProvider.current.keyedWriter {
+            let request = asked.asAsked
+            state = .generating
+            progress = GenerationProgress()
+            thread = []
+            observer?.runStarted(progress.activity)
+            passes.beginBackgroundRun(named: "Recipe generation")
+            defer { passes.endBackgroundRun() }
+            let session = RecipeAgent(writer: keyed)
+            agent = session
+            do {
+                let result = try await session.start(
+                    request: request,
+                    context: context,
+                    allowIdeas: true,
+                    onProgress: { [weak self] update in self?.progress = update },
+                    onThread: { [weak self] items in self?.thread = items }
+                )
+                state = .idle
+                switch result {
+                case let .recipe(recipe):
+                    trace?.recipe = recipe
+                    progress.isFinished = true
+                    observer?.runEnded(progress.activity, succeeded: true)
+                    return .recipe(recipe)
+                case let .ideas(ideas):
+                    observer?.runEnded(progress.activity, succeeded: true)
+                    return .ideas(ideas, requestID: UUID().uuidString)
+                }
+            } catch is CancellationError {
+                state = .idle
+                observer?.runEnded(progress.activity, succeeded: false)
+                return nil
+            } catch {
+                trace?.error = error
+                thread.append(.init(kind: .error(error.localizedDescription)))
+                state = .failed(error.localizedDescription)
+                observer?.runEnded(progress.activity, succeeded: false)
+                return nil
+            }
+        }
+
+        let userText = asked.trimmedDescription.isEmpty
+            ? String(culinary: "Generate.Agent.User.AnyDish")
+            : asked.trimmedDescription
+        thread = [.init(kind: .user(userText))]
+        let planToolID = UUID()
+        thread.append(.init(
+            id: planToolID,
+            kind: .tool(.init(name: "plan", title: String(culinary: "Generate.Agent.Status.Thinking"), status: .running))
+        ))
+
+        guard let plan = await plan(asked) else {
+            if case let .failed(message) = state {
+                updateThreadTool(id: planToolID, detail: message, status: .failed)
+                thread.append(.init(kind: .error(message)))
+            }
+            return nil
+        }
+        switch plan {
+        case .write:
+            updateThreadTool(id: planToolID, detail: "", status: .done)
+            guard let recipe = await generate(asked, context: context) else { return nil }
+            return .recipe(recipe)
+        case let .ideas(offered, id):
+            let summary = String(format: String(culinary: "Generate.Agent.Summary.Ideas"), offered.count)
+            updateThreadTool(id: planToolID, detail: summary, status: .done)
+            thread.append(.init(kind: .ideas(offered)))
+            return .ideas(offered, requestID: id)
+        }
+    }
+
+    /// Applies a cook's requested revision inside the warm agent session when available.
+    public func revise(_ feedback: String) async -> Recipe? {
+        guard let agent, agent.hasSession else { return nil }
+        state = .generating
+        progress = GenerationProgress()
+        observer?.runStarted(progress.activity)
+        passes.beginBackgroundRun(named: "Recipe revision")
+        defer { passes.endBackgroundRun() }
+        do {
+            let recipe = try await agent.revise(
+                feedback,
+                onProgress: { [weak self] update in self?.progress = update },
+                onThread: { [weak self] items in self?.thread = items }
+            )
+            trace?.recipe = recipe
+            progress.isFinished = true
+            state = .idle
+            observer?.runEnded(progress.activity, succeeded: true)
+            return recipe
+        } catch is CancellationError {
+            state = .idle
+            observer?.runEnded(progress.activity, succeeded: false)
+            return nil
+        } catch {
+            thread.append(.init(kind: .error(error.localizedDescription)))
+            state = .failed(error.localizedDescription)
+            observer?.runEnded(progress.activity, succeeded: false)
+            return nil
+        }
     }
 
     /// Every model the run needs has to be there: Gemma to write and Apple Intelligence to
@@ -315,13 +499,69 @@ public final class RecipeGenerator {
     /// Writes the recipe the cook asked for, or the idea they picked for it. An idea is written
     /// from Gemma's own English for it, and its title in the reader's language stands in for
     /// the cook's words when the title is sorted.
-    public func generate(_ asked: GenerationRequest, idea: RecipeIdea? = nil) async -> Recipe? {
+    public func generate(
+        _ asked: GenerationRequest,
+        idea: RecipeIdea? = nil,
+        context: KitchenContext = KitchenContext()
+    ) async -> Recipe? {
         var request = asked.asAsked
         state = .generating
         progress = GenerationProgress()
         observer?.runStarted(progress.activity)
         passes.beginBackgroundRun(named: "Recipe generation")
         defer { passes.endBackgroundRun() }
+        if let keyed = WriterProvider.current.keyedWriter {
+            do {
+                let recipe: Recipe
+                if let idea, let agent, agent.hasSession {
+                    recipe = try await agent.selectIdea(
+                        idea,
+                        onProgress: { [weak self] update in self?.progress = update },
+                        onThread: { [weak self] items in self?.thread = items }
+                    )
+                } else {
+                    let session = RecipeAgent(writer: keyed)
+                    agent = session
+                    var target = request
+                    if let idea {
+                        target.description = idea.summary.isEmpty ? idea.title : "\(idea.title): \(idea.summary)"
+                    }
+                    let result = try await session.start(
+                        request: target,
+                        context: context,
+                        allowIdeas: false,
+                        onProgress: { [weak self] update in self?.progress = update },
+                        onThread: { [weak self] items in self?.thread = items }
+                    )
+                    guard case let .recipe(built) = result else { throw CloudError.noResponse }
+                    recipe = built
+                }
+                trace?.recipe = recipe
+                progress.isFinished = true
+                state = .idle
+                observer?.runEnded(progress.activity, succeeded: true)
+                return recipe
+            } catch is CancellationError {
+                state = .idle
+                observer?.runEnded(progress.activity, succeeded: false)
+                return nil
+            } catch {
+                trace?.error = error
+                thread.append(.init(kind: .error(error.localizedDescription)))
+                state = .failed(error.localizedDescription)
+                observer?.runEnded(progress.activity, succeeded: false)
+                return nil
+            }
+        }
+        agent = nil
+        if let idea {
+            thread.append(.init(kind: .user(idea.title)))
+        } else if thread.isEmpty {
+            let userText = request.trimmedDescription.isEmpty
+                ? String(culinary: "Generate.Agent.User.AnyDish")
+                : request.trimmedDescription
+            thread.append(.init(kind: .user(userText)))
+        }
         do {
             var english = request
             if let idea {
@@ -347,13 +587,21 @@ public final class RecipeGenerator {
                 translation: english.writtenAs.isEmpty ? "" : english.description
             )
             var recipe = Self.makeRecipe(sorted)
-            recipe.dish = await Dish.asked(for: recipe)
+            recipe.dish = Dish.planned(for: recipe)
+            thread.append(.init(kind: .recipe(recipe)))
             trace?.recipe = recipe
             progress.isFinished = true
             state = .idle
             observer?.runEnded(progress.activity, succeeded: true)
             return recipe
+        } catch is CancellationError {
+            endStep(detail: "", status: .failed)
+            state = .idle
+            observer?.runEnded(progress.activity, succeeded: false)
+            return nil
         } catch {
+            endStep(detail: error.localizedDescription, status: .failed)
+            thread.append(.init(kind: .error(error.localizedDescription)))
             trace?.error = error
             state = .failed(error.localizedDescription)
             observer?.runEnded(progress.activity, succeeded: false)
@@ -370,6 +618,7 @@ public final class RecipeGenerator {
         progress.stage = .write
         let words = request.trimmedDescription
         guard !words.allSatisfy(\.isASCII) else { return request }
+        beginStep("translate", String(culinary: "Generate.Agent.Status.Translate"))
         do {
             let english = try await writer.respondText(
                 to: words,
@@ -378,12 +627,17 @@ public final class RecipeGenerator {
                 role: .translate
             )
             let translated = english.trimmingCharacters(in: .whitespacesAndNewlines)
-            guard !translated.isEmpty else { return request }
+            guard !translated.isEmpty else {
+                endStep(detail: words)
+                return request
+            }
+            endStep(detail: translated)
             var asked = request
             asked.description = translated
             asked.writtenAs = words
             return asked
         } catch {
+            endStep(detail: words)
             return request
         }
     }
@@ -431,15 +685,25 @@ public final class RecipeGenerator {
                 guard !best.failures.isEmpty, (cloud.writesRemaining ?? 0) >= 2 else { break }
                 progress.isWritingAgain = true
             }
+            beginStep("write", String(culinary: best == nil ? "Generate.Agent.Status.Write" : "Generate.Agent.Status.WriteAgain"))
             let text: String
             do {
                 text = try await write(english)
             } catch {
                 guard best != nil, !(error is CancellationError) else { throw error }
+                endStep(detail: error.localizedDescription, status: .failed)
                 break
             }
             let written = Self.withoutUnusedPicks(WrittenRecipe(parsing: text), request: request)
+            endStep(detail: written.title)
+            beginStep("check", String(culinary: "Generate.Agent.Status.Check"))
             let failures = DraftCheck.failures(in: written, request: checked)
+            endStep(
+                detail: failures.isEmpty
+                    ? String(culinary: "Generate.Agent.Summary.Valid")
+                    : String(format: String(culinary: "Generate.Agent.Summary.Checks"), Self.joined(failures.map(\.summary))),
+                status: failures.isEmpty ? .done : .failed
+            )
             if failures.count < best?.failures.count ?? .max {
                 best = (text, written, failures)
             }
@@ -454,6 +718,10 @@ public final class RecipeGenerator {
         shown.draft = lines
         shown.writtenTokens = written.count / 4
         progress = shown
+        let lines = lines.split(separator: "\n").filter { !$0.trimmingCharacters(in: .whitespaces).isEmpty }.count
+        if lines > 0 {
+            setStep(detail: String(format: String(culinary: "Generate.Agent.Summary.Lines"), lines))
+        }
     }
 
     // MARK: - Sorting
@@ -472,20 +740,25 @@ public final class RecipeGenerator {
         progress.stage = .shopping
         progress.time = Self.time(from: written.time)
         progress.serves = Self.serves(from: written.serves)
+        beginStep("title", String(culinary: "Generate.Agent.Status.Title"))
         let title = try await sortTitle(written, text: text, request: request, translation: translation)
         progress.title = title
+        endStep(detail: title)
 
         var ingredients: [(entry: StructuredIngredient, line: String)] = []
         var tools: [GeneratedTool] = []
         if written.ingredients.isEmpty || (written.tools.isEmpty && found == nil) {
             trace?.sortedWholeShopping = true
+            beginStep("shopping", String(culinary: "Generate.Agent.Status.Shopping"))
             let whole = try await sortWholeShopping(text: text)
             ingredients = whole.0.map { ($0, "") }
             tools = whole.1
             progress.ingredients = ingredients.map { .init(name: $0.entry.item.withoutLeakedSyntax, detail: $0.entry.amount.withoutLeakedSyntax) }
             progress.tools = tools.map { .init(name: $0.name.withoutLeakedSyntax, detail: "") }
+            endStep(detail: Self.counted("Generate.Agent.Summary.IngredientsAndTools", ingredients.count, tools.count))
         } else {
-            for line in written.ingredients {
+            beginStep("ingredients", String(culinary: "Generate.Agent.Status.Ingredients"))
+            for (index, line) in written.ingredients.enumerated() {
                 let measured = Measures.forReader(line)
                 var prompt = Self.text("Generate.Prompt.Structure.Ingredient.Ask", measured)
                 // The catalog's own name for what the line names, so the pass translates
@@ -505,13 +778,18 @@ public final class RecipeGenerator {
                 ingredients.append((entry, line))
                 progress.ingredients.append(.init(name: entry.item.withoutLeakedSyntax, detail: entry.amount.withoutLeakedSyntax))
                 progress.ingredientCount = ingredients.count
+                setStep(detail: Self.counted("Generate.Agent.Summary.Sorting", index + 1, written.ingredients.count, entry.item.withoutLeakedSyntax))
+            }
+            endStep(detail: Self.joined(ingredients.map(\.entry.item.withoutLeakedSyntax)))
+            if found == nil, !written.tools.isEmpty {
+                beginStep("tools", String(culinary: "Generate.Agent.Status.Tools"))
             }
             if let found {
                 tools = found
                 progress.tools = found.map { .init(name: $0.name, detail: "") }
                 progress.toolCount = found.count
             }
-            for line in written.tools where found == nil {
+            for (index, line) in written.tools.enumerated() where found == nil {
                 var tool = try await sortLine(
                     GeneratedTool.self,
                     Self.text("Generate.Prompt.Structure.Tool.Ask", Measures.forReader(line))
@@ -527,6 +805,7 @@ public final class RecipeGenerator {
                 tools.append(tool)
                 progress.tools.append(.init(name: tool.name.withoutLeakedSyntax, detail: ""))
                 progress.toolCount = tools.count
+                setStep(detail: Self.counted("Generate.Agent.Summary.Sorting", index + 1, written.tools.count, tool.name.withoutLeakedSyntax))
             }
             // Gemma lists the tins a cake bakes in and leaves out the oven, in every baking
             // recipe the evals asked for. One the method bakes in is listed for it.
@@ -538,6 +817,9 @@ public final class RecipeGenerator {
                 progress.tools.append(.init(name: oven.name, detail: ""))
                 progress.toolCount = tools.count
             }
+            if found == nil, !written.tools.isEmpty {
+                endStep(detail: Self.joined(tools.map(\.name.withoutLeakedSyntax)))
+            }
         }
 
         progress.stage = .method
@@ -546,9 +828,12 @@ public final class RecipeGenerator {
         var notes: [GeneratedTroubleshooting] = []
         if written.steps.isEmpty {
             trace?.sortedWholeMethod = true
+            beginStep("method", String(culinary: "Generate.Agent.Status.Method"))
             (steps, notes) = try await sortWholeMethod(text: text)
+            endStep(detail: Self.counted("Generate.Agent.Summary.StepsAndNotes", steps.count, notes.count))
         } else {
-            for line in written.steps {
+            beginStep("steps", String(culinary: "Generate.Agent.Status.Steps"))
+            for (index, line) in written.steps.enumerated() {
                 let prompt = Self.text("Generate.Prompt.Structure.Step.Ask", Measures.forReader(line))
                 var step = try await sortLine(StructuredStep.self, prompt)
                 // In Japanese, a step has come back with English left in it, "cooked riceを".
@@ -572,8 +857,13 @@ public final class RecipeGenerator {
                 steps.append((step.title.withoutLeakedSyntax, Self.sentences(in: step.text.withoutLeakedSyntax)))
                 progress.outline.append(step.title.withoutLeakedSyntax)
                 progress.stepCount = steps.count
+                setStep(detail: Self.counted("Generate.Agent.Summary.Sorting", index + 1, written.steps.count, step.title.withoutLeakedSyntax))
             }
-            for line in written.problems {
+            endStep(detail: Self.counted("Generate.Agent.Summary.Steps", steps.count))
+            if !written.problems.isEmpty {
+                beginStep("troubleshooting", String(culinary: "Generate.Agent.Status.Troubleshooting"))
+            }
+            for (index, line) in written.problems.enumerated() {
                 let note = try await sortLine(
                     GeneratedTroubleshooting.self,
                     Self.text("Generate.Prompt.Structure.Problem.Ask", Measures.forReader(line))
@@ -581,11 +871,17 @@ public final class RecipeGenerator {
                 notes.append(note)
                 progress.problems.append(note.problem.withoutLeakedSyntax)
                 progress.troubleshootingCount = notes.count
+                setStep(detail: Self.counted("Generate.Agent.Summary.Sorting", index + 1, written.problems.count, note.problem.withoutLeakedSyntax))
+            }
+            if !written.problems.isEmpty {
+                endStep(detail: Self.joined(notes.map(\.problem.withoutLeakedSyntax)))
             }
         }
         guard !ingredients.isEmpty, !steps.isEmpty else { throw IntelligenceError.empty }
         if progress.time?.isEmpty ?? true {
+            beginStep("time", String(culinary: "Generate.Agent.Status.Time"))
             progress.time = try await estimateTime(written, text: text)
+            endStep(detail: progress.time.flatMap(Recipe.minutes(in:)).map { Self.counted("Generate.Agent.Summary.Minutes", $0) } ?? "")
         }
         return SortedRecipe(
             title: title,

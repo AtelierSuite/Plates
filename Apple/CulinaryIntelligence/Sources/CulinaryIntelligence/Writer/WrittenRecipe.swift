@@ -14,6 +14,24 @@ nonisolated struct WrittenRecipe: Equatable {
     /// Each problem with its fix, as one entry.
     var problems: [String] = []
 
+    init(
+        title: String = "",
+        time: String = "",
+        serves: String = "",
+        ingredients: [String] = [],
+        tools: [String] = [],
+        steps: [String] = [],
+        problems: [String] = []
+    ) {
+        self.title = title
+        self.time = time
+        self.serves = serves
+        self.ingredients = ingredients
+        self.tools = tools
+        self.steps = steps
+        self.problems = problems
+    }
+
     private enum Section {
         case none, ingredients, tools, method, problems
 
