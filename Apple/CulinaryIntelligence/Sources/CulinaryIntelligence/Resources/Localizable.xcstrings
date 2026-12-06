@@ -12011,6 +12011,23 @@
         }
       }
     },
+    "Tool.Name.SlapChop": {
+      "extractionState": "manual",
+      "localizations": {
+        "en-US": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Slap chop"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "みじん切り器"
+          }
+        }
+      }
+    },
     "Tool.Name.SlottedSpoon": {
       "extractionState": "manual",
       "localizations": {

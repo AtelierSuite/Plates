@@ -622,6 +622,7 @@ public nonisolated enum ToolCategory: String, CaseIterable, Identifiable, Sendab
                 "sieve",
                 "skewer",
                 "skimmer",
+                "slap-chop",
                 "slotted-spoon",
                 "spatula",
                 "spider",
