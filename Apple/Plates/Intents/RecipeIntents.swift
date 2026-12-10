@@ -61,6 +61,7 @@ nonisolated enum PlatesIntentError: Error, CustomLocalizedStringResourceConverti
     case noSteps
     case remindersDenied
     case noReminderList
+    case noListNamed
     case unreadableFile
     case unreadableServings
     case screenCovered
@@ -73,6 +74,7 @@ nonisolated enum PlatesIntentError: Error, CustomLocalizedStringResourceConverti
         case .noSteps: "Intent.Error.NoSteps"
         case .remindersDenied: "Intent.Error.RemindersDenied"
         case .noReminderList: "Intent.Error.NoReminderList"
+        case .noListNamed: "Intent.Error.NoListNamed"
         case .unreadableFile: "Intent.Error.UnreadableFile"
         case .unreadableServings: "Intent.Error.UnreadableServings"
         case .screenCovered: "Intent.Error.ScreenCovered"
@@ -257,17 +259,28 @@ struct AddToRemindersIntent: AppIntent {
         if let servings {
             try PlatesIntents.scale(&found, to: servings)
         }
-        let lines = PlatesIntents.lines(of: found, onlyMissing: onlyMissing)
-        guard !lines.isEmpty else {
+        let ingredients = PlatesIntents.ingredients(of: found, onlyMissing: onlyMissing)
+        guard !ingredients.isEmpty else {
             return .result(value: [], dialog: IntentDialog(stringLiteral: String(localized: "Intent.Ingredients.NoneMissing")))
         }
         let events = EKEventStore()
         guard try await events.requestFullAccessToReminders() else { throw PlatesIntentError.remindersDenied }
-        let named = listName.flatMap { name in
-            events.calendars(for: .reminder).first { $0.title.localizedCaseInsensitiveCompare(name) == .orderedSame }
+        let list: EKCalendar
+        if let name = listName?.trimmingCharacters(in: .whitespacesAndNewlines), !name.isEmpty {
+            let named = events.calendars(for: .reminder).first { $0.title.localizedCaseInsensitiveCompare(name) == .orderedSame }
+            guard let named else { throw PlatesIntentError.noListNamed }
+            list = named
+        } else {
+            guard let fallback = events.defaultCalendarForNewReminders() else { throw PlatesIntentError.noReminderList }
+            list = fallback
         }
-        guard let list = named ?? events.defaultCalendarForNewReminders() else {
-            throw PlatesIntentError.noReminderList
+        var listed = await PlatesIntents.openItems(in: list, of: events)
+        let lines = ingredients
+            .filter { listed.insert($0.item.trimmingCharacters(in: .whitespaces).lowercased()).inserted }
+            .map(Recipe.line(for:))
+        guard !lines.isEmpty else {
+            let text = formatted("Intent.Reminders.AllListed", found.title, list.title)
+            return .result(value: [], dialog: IntentDialog(stringLiteral: text))
         }
         for line in lines {
             let reminder = EKReminder(eventStore: events)
@@ -368,11 +381,30 @@ enum PlatesIntents {
         recipe.scaleAmounts(by: Double(servings) / before)
     }
 
-    static func lines(of recipe: Recipe, onlyMissing: Bool) -> [String] {
-        let ingredients = onlyMissing
+    static func ingredients(of recipe: Recipe, onlyMissing: Bool) -> [Ingredient] {
+        onlyMissing
             ? ShoppingList(recipe: recipe, in: .ingredients, inventoryIngredients: Pantry.ingredients, inventoryTools: Pantry.tools).ingredients
             : recipe.neededIngredients
-        return ingredients.map(Recipe.line(for:))
+    }
+
+    static func lines(of recipe: Recipe, onlyMissing: Bool) -> [String] {
+        ingredients(of: recipe, onlyMissing: onlyMissing).map(Recipe.line(for:))
+    }
+
+    /// The items not yet ticked off in a Reminders list, lowercased and without the amount that
+    /// follows the comma, so an ingredient already on the list for another recipe is not added
+    /// twice.
+    static func openItems(in list: EKCalendar, of events: EKEventStore) async -> Set<String> {
+        let predicate = events.predicateForIncompleteReminders(withDueDateStarting: nil, ending: nil, calendars: [list])
+        let titles = await withCheckedContinuation { continuation in
+            events.fetchReminders(matching: predicate) { reminders in
+                continuation.resume(returning: (reminders ?? []).compactMap(\.title))
+            }
+        }
+        return Set(titles.map { title in
+            let item = title.split(separator: ",", maxSplits: 1).first.map(String.init) ?? title
+            return item.trimmingCharacters(in: .whitespaces).lowercased()
+        })
     }
 }
 

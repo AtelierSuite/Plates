@@ -4938,13 +4938,13 @@
         "en-US" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "The name of a list in Reminders, such as Groceries. Leave empty to use the default list."
+            "value" : "The name of a list in Reminders, such as Groceries. Leave empty to use the default list. A name with no list is not added anywhere."
           }
         },
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "リマインダーのリストの名前。「買い物」など。空のままにすると、デフォルトのリストを使います。"
+            "value" : "リマインダーのリストの名前。「買い物」など。空のままにすると、デフォルトのリストを使います。その名前のリストがないときは、どこにも追加しません。"
           }
         }
       }
@@ -5659,6 +5659,40 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "%@をPlatesのレシピに追加しますか？"
+          }
+        }
+      }
+    },
+    "Intent.Error.NoListNamed" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en-US" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "There is no list with that name in Reminders."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "その名前のリストはリマインダーにありません。"
+          }
+        }
+      }
+    },
+    "Intent.Reminders.AllListed" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en-US" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Everything %1$@ needs is already on %2$@."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@に必要なものは、すべて%2$@に入っています。"
           }
         }
       }
