@@ -27,16 +27,23 @@ final class IntentRouter {
     }
 
     private static let lastStepKey = "Intents.LastStep."
+    /// How long a step read aloud is remembered. A recipe asked for again after that is a new
+    /// time cooking it, so it starts from the top.
+    private static let lastStepLifetime: TimeInterval = 6 * 60 * 60
 
     /// The step the cook is on: the one on screen in cooking mode, or else the one last read
-    /// aloud for this recipe. Nil when neither has happened.
+    /// aloud for this recipe in the last few hours. Nil when neither has happened.
     func currentStep(for recipeID: String) -> Int? {
         if let cooking, cooking.recipeID == recipeID { return cooking.step }
-        return UserDefaults.standard.object(forKey: Self.lastStepKey + recipeID) as? Int
+        guard let saved = UserDefaults.standard.dictionary(forKey: Self.lastStepKey + recipeID),
+              let step = saved["step"] as? Int,
+              let date = saved["date"] as? Date,
+              date.timeIntervalSinceNow > -Self.lastStepLifetime else { return nil }
+        return step
     }
 
     func didRead(step: Int, of recipeID: String) {
-        UserDefaults.standard.set(step, forKey: Self.lastStepKey + recipeID)
+        UserDefaults.standard.set(["step": step, "date": Date.now], forKey: Self.lastStepKey + recipeID)
         if cooking?.recipeID == recipeID { requestedStep = step }
     }
 }

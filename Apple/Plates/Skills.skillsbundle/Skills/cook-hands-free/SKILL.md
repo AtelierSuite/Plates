@@ -25,7 +25,8 @@ hands are busy, so keep every answer short and spoken.
 When cooking mode is open, Plates moves to the step that was read, so the screen and the voice
 stay together. Read the step exactly as it comes back, title first, then its points. Do not
 summarise, reorder, or add steps of your own. If a step has a time in it, say the time clearly.
-After the last step, say that is the last step.
+The last step comes back saying it is the last one. Asked for a step past it, Plates says
+there are no more steps: pass that on, and do not read the last step again.
 
 ## Amounts
 

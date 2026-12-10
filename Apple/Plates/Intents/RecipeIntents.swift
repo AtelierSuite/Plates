@@ -175,9 +175,16 @@ struct ReadStepIntent: AppIntent {
             case .first: index = 0
             }
         }
-        index = min(max(index, 0), cooked.steps.count - 1)
+        index = max(index, 0)
+        guard index < cooked.steps.count else {
+            let text = formatted("Intent.Step.PastEnd", cooked.title)
+            return .result(value: text, dialog: IntentDialog(stringLiteral: text))
+        }
         router.didRead(step: index, of: id)
-        let text = cooked.spokenStep(at: index) ?? ""
+        var text = cooked.spokenStep(at: index) ?? ""
+        if index == cooked.steps.count - 1 {
+            text += "\n" + String(localized: "Intent.Step.Last")
+        }
         return .result(value: text, dialog: IntentDialog(stringLiteral: text))
     }
 }

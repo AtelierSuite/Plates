@@ -5543,6 +5543,40 @@
           }
         }
       }
+    },
+    "Intent.Step.PastEnd" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en-US" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "There are no more steps in %@."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@の手順はこれで終わりです。"
+          }
+        }
+      }
+    },
+    "Intent.Step.Last" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en-US" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "That is the last step."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "これが最後の手順です。"
+          }
+        }
+      }
     }
   },
   "version" : "1.0"
