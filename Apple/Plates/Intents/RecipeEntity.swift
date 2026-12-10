@@ -57,7 +57,7 @@ struct RecipeEntity: IndexedEntity {
     var displayRepresentation: DisplayRepresentation {
         let subtitle = [minutes.map { Duration.seconds($0 * 60).formatted(.units(allowed: [.hours, .minutes], width: .abbreviated)) }, serves.isEmpty ? nil : serves]
             .compactMap(\.self)
-            .joined(separator: " · ")
+            .joined(separator: String(localized: "Intent.Recipe.SubtitleSeparator"))
         return DisplayRepresentation(
             title: "\(title)",
             subtitle: "\(subtitle)",
