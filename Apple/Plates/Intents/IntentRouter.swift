@@ -18,6 +18,16 @@ final class IntentRouter {
     /// A step Siri read out, for cooking mode to scroll to.
     var requestedStep: Int?
 
+    /// What is open over the recipe list, such as a sheet or cooking mode. A recipe opened
+    /// behind one would not be seen, so Siri is told to close it first.
+    private(set) var covers: Set<String> = []
+
+    var isCovered: Bool { !covers.isEmpty }
+
+    func cover(_ name: String, isShown: Bool) {
+        if isShown { covers.insert(name) } else { covers.remove(name) }
+    }
+
     func cook(_ recipeID: String, at step: Int) {
         cooking = (recipeID, step)
     }

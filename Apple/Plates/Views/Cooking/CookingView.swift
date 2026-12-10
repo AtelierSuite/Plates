@@ -90,10 +90,14 @@ struct CookingView: View {
         }
         .sensoryFeedback(.warning, trigger: rings)
         .sensoryFeedback(.error, trigger: shakes)
-        .onAppear { UIApplication.shared.isIdleTimerDisabled = true }
+        .onAppear {
+            UIApplication.shared.isIdleTimerDisabled = true
+            router.cover("cooking", isShown: true)
+        }
         .onDisappear {
             UIApplication.shared.isIdleTimerDisabled = false
             router.stopCooking(recipe.id)
+            router.cover("cooking", isShown: false)
         }
         // Siri reads the step on screen, and a step it reads is scrolled to.
         .onChange(of: page, initial: true) {

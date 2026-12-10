@@ -5577,6 +5577,23 @@
           }
         }
       }
+    },
+    "Intent.Error.ScreenCovered" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en-US" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Something is open over your recipes in Plates, such as cooking mode. Close it, then ask again."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Platesで、調理モードなどの画面がレシピの上に開いています。閉じてから、もう一度頼んでください。"
+          }
+        }
+      }
     }
   },
   "version" : "1.0"

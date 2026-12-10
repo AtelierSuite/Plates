@@ -63,6 +63,7 @@ nonisolated enum PlatesIntentError: Error, CustomLocalizedStringResourceConverti
     case noReminderList
     case unreadableFile
     case unreadableServings
+    case screenCovered
 
     var localizedStringResource: LocalizedStringResource {
         switch self {
@@ -72,6 +73,7 @@ nonisolated enum PlatesIntentError: Error, CustomLocalizedStringResourceConverti
         case .noReminderList: "Intent.Error.NoReminderList"
         case .unreadableFile: "Intent.Error.UnreadableFile"
         case .unreadableServings: "Intent.Error.UnreadableServings"
+        case .screenCovered: "Intent.Error.ScreenCovered"
         }
     }
 }
@@ -135,6 +137,7 @@ struct OpenRecipeIntent: OpenIntent {
 
     @MainActor
     func perform() async throws -> some IntentResult {
+        guard !IntentRouter.shared.isCovered else { throw PlatesIntentError.screenCovered }
         IntentRouter.shared.recipeID = target.id
         return .result()
     }
@@ -282,6 +285,7 @@ struct NewRecipeIntent: AppIntent {
 
     @MainActor
     func perform() async throws -> some IntentResult {
+        guard !IntentRouter.shared.isCovered else { throw PlatesIntentError.screenCovered }
         IntentRouter.shared.newDish = dish
         return .result()
     }

@@ -124,6 +124,12 @@ struct MainView: View {
         }
         .onChange(of: router.recipeID, initial: true) { openRequestedRecipe() }
         .onChange(of: router.newDish, initial: true) { startRequestedRecipe() }
+        .onChange(of: isShowingSheet, initial: true) { router.cover("main", isShown: isShowingSheet) }
+        // A request that came while something was open waits for it to close.
+        .onChange(of: router.isCovered) {
+            openRequestedRecipe()
+            startRequestedRecipe()
+        }
         .onOpenURL { url in
             guard url.scheme == "plates", url.host() == "onboardme" else { return }
             onboardAgain()
@@ -147,9 +153,14 @@ struct MainView: View {
         let recipe: Recipe
     }
 
+    private var isShowingSheet: Bool {
+        generation != nil || sharedImport != nil || isShowingLimits || isShowingInventory
+            || isOnboarding || isShowingAIProcessing || isShowingWriter
+    }
+
     /// Opens the recipe Siri or Shortcuts asked for, over whatever recipe was open.
     private func openRequestedRecipe() {
-        guard let id = router.recipeID else { return }
+        guard let id = router.recipeID, !router.isCovered else { return }
         router.recipeID = nil
         guard let recipe = store.recipes.first(where: { $0.id == id }) else { return }
         path = NavigationPath()
@@ -158,9 +169,8 @@ struct MainView: View {
 
     /// Starts the recipe Siri or Shortcuts asked for, the way the new recipe button does.
     private func startRequestedRecipe() {
-        guard let dish = router.newDish else { return }
+        guard let dish = router.newDish, !router.isCovered else { return }
         router.newDish = nil
-        guard generation == nil, !isOnboarding else { return }
         if isGenerationAllowed {
             generation = Generation(dish: dish)
         } else {
