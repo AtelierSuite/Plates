@@ -119,6 +119,9 @@ ingredient, is in the package's `RecipeFinder`.
   exist only on 27.3.
 - Siri picks a tool by its title, description, and parameter descriptions, so write those
   for the model, in both languages.
+- Every intent asks for the phone to be unlocked (`.requiresAuthentication`), since each reads
+  or changes the cook's library or Reminders. Cooking mode keeps the screen awake, so reading
+  steps while cooking still works.
 - Skills live in `Apple/Plates/Skills.skillsbundle/Skills/<name>/SKILL.md`, with only `name` and
   `description` in the frontmatter. Check one with `appintentsskillsprocessor --skillsbundle`.
   Skills only run on a device, not in Simulator.

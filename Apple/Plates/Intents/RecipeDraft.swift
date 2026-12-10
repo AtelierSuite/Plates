@@ -74,6 +74,7 @@ nonisolated struct RecipeDraftQuery: EntityQuery {
 struct SaveRecipeDraftIntent: AppIntent {
     static let title: LocalizedStringResource = "Intent.Draft.Title"
     static let description = IntentDescription("Intent.Draft.Description", categoryName: "Intent.Category.Recipes")
+    static let authenticationPolicy: IntentAuthenticationPolicy = .requiresAuthentication
 
     @Parameter(title: "Intent.Draft.Type", description: "Intent.Draft.Recipe.Description")
     var draft: RecipeDraft

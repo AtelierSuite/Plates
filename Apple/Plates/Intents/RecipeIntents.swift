@@ -95,6 +95,7 @@ private func listed(_ items: [String]) -> String {
 struct FindRecipesIntent: AppIntent {
     static let title: LocalizedStringResource = "Intent.Find.Title"
     static let description = IntentDescription("Intent.Find.Description", categoryName: "Intent.Category.Recipes")
+    static let authenticationPolicy: IntentAuthenticationPolicy = .requiresAuthentication
 
     @Parameter(title: "Intent.Find.Ingredients", description: "Intent.Find.Ingredients.Description")
     var ingredients: [String]?
@@ -130,6 +131,7 @@ struct FindRecipesIntent: AppIntent {
 struct OpenRecipeIntent: OpenIntent {
     static let title: LocalizedStringResource = "Intent.Open.Title"
     static let description = IntentDescription("Intent.Open.Description", categoryName: "Intent.Category.Recipes")
+    static let authenticationPolicy: IntentAuthenticationPolicy = .requiresAuthentication
     static let supportedModes: IntentModes = .foreground
 
     @Parameter(title: "Intent.Recipe.Type", description: "Intent.Open.Recipe.Description")
@@ -148,6 +150,7 @@ struct OpenRecipeIntent: OpenIntent {
 struct ReadStepIntent: AppIntent {
     static let title: LocalizedStringResource = "Intent.Step.Title"
     static let description = IntentDescription("Intent.Step.Description", categoryName: "Intent.Category.Cooking")
+    static let authenticationPolicy: IntentAuthenticationPolicy = .requiresAuthentication
 
     @Parameter(title: "Intent.Recipe.Type", description: "Intent.Step.Recipe.Description")
     var recipe: RecipeEntity?
@@ -197,6 +200,7 @@ struct ReadStepIntent: AppIntent {
 struct GetIngredientsIntent: AppIntent {
     static let title: LocalizedStringResource = "Intent.Ingredients.Title"
     static let description = IntentDescription("Intent.Ingredients.Description", categoryName: "Intent.Category.Recipes")
+    static let authenticationPolicy: IntentAuthenticationPolicy = .requiresAuthentication
 
     @Parameter(title: "Intent.Recipe.Type", description: "Intent.Ingredients.Recipe.Description")
     var recipe: RecipeEntity
@@ -229,6 +233,7 @@ struct GetIngredientsIntent: AppIntent {
 struct AddToRemindersIntent: AppIntent {
     static let title: LocalizedStringResource = "Intent.Reminders.Title"
     static let description = IntentDescription("Intent.Reminders.Description", categoryName: "Intent.Category.Shopping")
+    static let authenticationPolicy: IntentAuthenticationPolicy = .requiresAuthentication
 
     @Parameter(title: "Intent.Recipe.Type", description: "Intent.Reminders.Recipe.Description")
     var recipe: RecipeEntity
@@ -278,6 +283,7 @@ struct AddToRemindersIntent: AppIntent {
 struct NewRecipeIntent: AppIntent {
     static let title: LocalizedStringResource = "Intent.New.Title"
     static let description = IntentDescription("Intent.New.Description", categoryName: "Intent.Category.Recipes")
+    static let authenticationPolicy: IntentAuthenticationPolicy = .requiresAuthentication
     static let supportedModes: IntentModes = .foreground
 
     @Parameter(title: "Intent.New.Dish", description: "Intent.New.Dish.Description")
@@ -295,6 +301,7 @@ struct NewRecipeIntent: AppIntent {
 struct ImportRecipeIntent: AppIntent {
     static let title: LocalizedStringResource = "Intent.Import.Title"
     static let description = IntentDescription("Intent.Import.Description", categoryName: "Intent.Category.Recipes")
+    static let authenticationPolicy: IntentAuthenticationPolicy = .requiresAuthentication
 
     @Parameter(title: "Intent.Import.File", description: "Intent.Import.File.Description", supportedContentTypes: [.json, .data])
     var file: IntentFile
@@ -316,6 +323,7 @@ struct ImportRecipeIntent: AppIntent {
 struct ScaleRecipeIntent: AppIntent {
     static let title: LocalizedStringResource = "Intent.Scale.Title"
     static let description = IntentDescription("Intent.Scale.Description", categoryName: "Intent.Category.Recipes")
+    static let authenticationPolicy: IntentAuthenticationPolicy = .requiresAuthentication
 
     @Parameter(title: "Intent.Recipe.Type", description: "Intent.Scale.Recipe.Description")
     var recipe: RecipeEntity
