@@ -1,3 +1,4 @@
+import AppIntents
 import CulinaryIntelligence
 import SwiftUI
 
@@ -163,7 +164,14 @@ struct RecipeDetailView: View {
         // The inventory is changed from the popover and from the main screen, so it is read
         // again whenever either could have changed it.
         .onAppear(perform: readInventory)
+        .userActivity(RecipeEntity.activityType, isActive: store != nil) { activity in
+            activity.title = recipe.title
+            activity.appEntityIdentifier = EntityIdentifier(for: RecipeEntity.self, identifier: recipe.id)
+        }
         .onChange(of: checking) { if checking == nil { readInventory() } }
+        // Siri and the store's own passes write to the file while the page is open, so the
+        // page takes what was written rather than saving over it later.
+        .onChange(of: store?.recipes) { takeStoredRecipe() }
         .onDisappear {
             if !isCooking { UIApplication.shared.isIdleTimerDisabled = false }
         }
@@ -752,5 +760,12 @@ struct RecipeDetailView: View {
     /// keeps the work.
     private func save() {
         store?.save(recipe)
+    }
+
+    private func takeStoredRecipe() {
+        guard !isRevising,
+              let stored = store?.recipes.first(where: { $0.id == recipe.id }),
+              stored != recipe else { return }
+        recipe = stored
     }
 }

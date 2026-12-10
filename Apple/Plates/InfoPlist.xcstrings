@@ -1,0 +1,23 @@
+{
+  "sourceLanguage" : "en-US",
+  "strings" : {
+    "NSRemindersFullAccessUsageDescription" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en-US" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Plates adds the ingredients you ask for to a list in Reminders."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Platesは、頼まれた材料を「リマインダー」のリストに追加します。"
+          }
+        }
+      }
+    }
+  },
+  "version" : "1.0"
+}

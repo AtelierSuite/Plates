@@ -20,7 +20,8 @@ struct MainView: View {
         }
     }
 
-    @State private var store = RecipeStore()
+    @State private var store = RecipeStore.shared
+    @State private var router = IntentRouter.shared
     @State private var sortOrder: SortOrder = .alphabetical
     @State private var showTriedOnly = false
     @State private var search = ""
@@ -121,6 +122,14 @@ struct MainView: View {
             if !onboardingCompleted { isOnboarding = true }
             openNextImport()
         }
+        .onChange(of: router.recipeID, initial: true) { openRequestedRecipe() }
+        .onChange(of: router.newDish, initial: true) { startRequestedRecipe() }
+        .onChange(of: isShowingSheet, initial: true) { router.cover("main", isShown: isShowingSheet) }
+        // A request that came while something was open waits for it to close.
+        .onChange(of: router.isCovered) {
+            openRequestedRecipe()
+            startRequestedRecipe()
+        }
         .onOpenURL { url in
             guard url.scheme == "plates", url.host() == "onboardme" else { return }
             onboardAgain()
@@ -142,6 +151,31 @@ struct MainView: View {
     /// A recipe started by hand, opened in the editor rather than read.
     struct ByHand: Hashable {
         let recipe: Recipe
+    }
+
+    private var isShowingSheet: Bool {
+        generation != nil || sharedImport != nil || isShowingLimits || isShowingInventory
+            || isOnboarding || isShowingAIProcessing || isShowingWriter
+    }
+
+    /// Opens the recipe Siri or Shortcuts asked for, over whatever recipe was open.
+    private func openRequestedRecipe() {
+        guard let id = router.recipeID, !router.isCovered else { return }
+        router.recipeID = nil
+        guard let recipe = store.recipes.first(where: { $0.id == id }) else { return }
+        path = NavigationPath()
+        path.append(recipe)
+    }
+
+    /// Starts the recipe Siri or Shortcuts asked for, the way the new recipe button does.
+    private func startRequestedRecipe() {
+        guard let dish = router.newDish, !router.isCovered else { return }
+        router.newDish = nil
+        if isGenerationAllowed {
+            generation = Generation(dish: dish)
+        } else {
+            writeByHand(titled: dish)
+        }
     }
 
     private var newRecipeTitle: LocalizedStringKey {

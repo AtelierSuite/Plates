@@ -105,6 +105,29 @@ asked of both the same way. Each client only sends a request and reads its strea
   `OpenAICloudTests`, and the lessons above, from Gemma, Apple Intelligence, and Claude, hold
   for it until its own generation and edit evals say otherwise.
 
+## Siri
+
+`Apple/Plates/Intents` holds the App Intents. They stay in the app, since they read and write
+`RecipeStore.shared` and `Pantry`. What they work out, such as which recipes carry an
+ingredient, is in the package's `RecipeFinder`.
+
+- `RecipeEntity` is indexed in Spotlight with its ingredients and tags as keywords, so Siri
+  finds recipes by what is in them. `RecipeIndex` writes the whole library once a launch and
+  on a storage switch, and after that only the recipes a load finds changed or gone.
+- The deployment target stays at iOS 27.0. The intents take Siri's tool trait through
+  `@available(iOS 27.3, *) extension …: ToolIntent {}`, which is what `@AppIntent(.tool)` adds,
+  so they still run below 27.3. `RecipeDraft` (`@AppEntity(.generable)`) and its save intent
+  exist only on 27.3. Import Recipe is left out of the tools, since Siri seldom has a file to
+  hand it, and stays a Shortcuts action.
+- Siri picks a tool by its title, description, and parameter descriptions, so write those
+  for the model, in both languages.
+- Every intent asks for the phone to be unlocked (`.requiresAuthentication`), since each reads
+  or changes the cook's library or Reminders. Cooking mode keeps the screen awake, so reading
+  steps while cooking still works.
+- Skills live in `Apple/Plates/Skills.skillsbundle/Skills/<name>/SKILL.md`, with only `name` and
+  `description` in the frontmatter. Check one with `appintentsskillsprocessor --skillsbundle`.
+  Skills only run on a device, not in Simulator.
+
 ## Model lessons
 
 Gemma writes on Cloudflare and Apple Intelligence sorts on the device. Each rule below came out

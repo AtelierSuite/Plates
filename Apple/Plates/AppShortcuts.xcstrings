@@ -1,0 +1,300 @@
+{
+  "sourceLanguage" : "en-US",
+  "strings" : {
+    "Add ${recipe} to my shopping list with ${applicationName}" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en-US" : {
+          "stringSet" : {
+            "state" : "translated",
+            "values" : [
+              "Add ${recipe} to my shopping list with ${applicationName}"
+            ]
+          }
+        },
+        "ja" : {
+          "stringSet" : {
+            "state" : "translated",
+            "values" : [
+              "${applicationName}で${recipe}の材料を買い物リストに追加"
+            ]
+          }
+        }
+      }
+    },
+    "Add the ingredients to Reminders with ${applicationName}" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en-US" : {
+          "stringSet" : {
+            "state" : "translated",
+            "values" : [
+              "Add the ingredients to Reminders with ${applicationName}"
+            ]
+          }
+        },
+        "ja" : {
+          "stringSet" : {
+            "state" : "translated",
+            "values" : [
+              "${applicationName}で材料をリマインダーに追加"
+            ]
+          }
+        }
+      }
+    },
+    "Find a recipe in ${applicationName}" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en-US" : {
+          "stringSet" : {
+            "state" : "translated",
+            "values" : [
+              "Find a recipe in ${applicationName}"
+            ]
+          }
+        },
+        "ja" : {
+          "stringSet" : {
+            "state" : "translated",
+            "values" : [
+              "${applicationName}でレシピを探して"
+            ]
+          }
+        }
+      }
+    },
+    "List the ingredients in ${applicationName}" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en-US" : {
+          "stringSet" : {
+            "state" : "translated",
+            "values" : [
+              "List the ingredients in ${applicationName}"
+            ]
+          }
+        },
+        "ja" : {
+          "stringSet" : {
+            "state" : "translated",
+            "values" : [
+              "${applicationName}で材料を教えて"
+            ]
+          }
+        }
+      }
+    },
+    "New recipe in ${applicationName}" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en-US" : {
+          "stringSet" : {
+            "state" : "translated",
+            "values" : [
+              "New recipe in ${applicationName}"
+            ]
+          }
+        },
+        "ja" : {
+          "stringSet" : {
+            "state" : "translated",
+            "values" : [
+              "${applicationName}で新しいレシピ"
+            ]
+          }
+        }
+      }
+    },
+    "Open ${target} in ${applicationName}" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en-US" : {
+          "stringSet" : {
+            "state" : "translated",
+            "values" : [
+              "Open ${target} in ${applicationName}"
+            ]
+          }
+        },
+        "ja" : {
+          "stringSet" : {
+            "state" : "translated",
+            "values" : [
+              "${applicationName}で${target}を開いて"
+            ]
+          }
+        }
+      }
+    },
+    "Read ${recipe} in ${applicationName}" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en-US" : {
+          "stringSet" : {
+            "state" : "translated",
+            "values" : [
+              "Read ${recipe} in ${applicationName}"
+            ]
+          }
+        },
+        "ja" : {
+          "stringSet" : {
+            "state" : "translated",
+            "values" : [
+              "${applicationName}で${recipe}の手順を読んで"
+            ]
+          }
+        }
+      }
+    },
+    "Read the next step in ${applicationName}" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en-US" : {
+          "stringSet" : {
+            "state" : "translated",
+            "values" : [
+              "Read the next step in ${applicationName}"
+            ]
+          }
+        },
+        "ja" : {
+          "stringSet" : {
+            "state" : "translated",
+            "values" : [
+              "${applicationName}で次の手順を読んで"
+            ]
+          }
+        }
+      }
+    },
+    "Search ${applicationName} for a recipe" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en-US" : {
+          "stringSet" : {
+            "state" : "translated",
+            "values" : [
+              "Search ${applicationName} for a recipe"
+            ]
+          }
+        },
+        "ja" : {
+          "stringSet" : {
+            "state" : "translated",
+            "values" : [
+              "${applicationName}でレシピを検索"
+            ]
+          }
+        }
+      }
+    },
+    "Show ${target} in ${applicationName}" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en-US" : {
+          "stringSet" : {
+            "state" : "translated",
+            "values" : [
+              "Show ${target} in ${applicationName}"
+            ]
+          }
+        },
+        "ja" : {
+          "stringSet" : {
+            "state" : "translated",
+            "values" : [
+              "${applicationName}で${target}を見せて"
+            ]
+          }
+        }
+      }
+    },
+    "What can I make with ${applicationName}" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en-US" : {
+          "stringSet" : {
+            "state" : "translated",
+            "values" : [
+              "What can I make with ${applicationName}"
+            ]
+          }
+        },
+        "ja" : {
+          "stringSet" : {
+            "state" : "translated",
+            "values" : [
+              "${applicationName}で何が作れる"
+            ]
+          }
+        }
+      }
+    },
+    "What goes in ${recipe} in ${applicationName}" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en-US" : {
+          "stringSet" : {
+            "state" : "translated",
+            "values" : [
+              "What goes in ${recipe} in ${applicationName}"
+            ]
+          }
+        },
+        "ja" : {
+          "stringSet" : {
+            "state" : "translated",
+            "values" : [
+              "${applicationName}で${recipe}の材料を教えて"
+            ]
+          }
+        }
+      }
+    },
+    "What's the next step in ${applicationName}" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en-US" : {
+          "stringSet" : {
+            "state" : "translated",
+            "values" : [
+              "What's the next step in ${applicationName}"
+            ]
+          }
+        },
+        "ja" : {
+          "stringSet" : {
+            "state" : "translated",
+            "values" : [
+              "${applicationName}の次の手順は"
+            ]
+          }
+        }
+      }
+    },
+    "Write a recipe in ${applicationName}" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en-US" : {
+          "stringSet" : {
+            "state" : "translated",
+            "values" : [
+              "Write a recipe in ${applicationName}"
+            ]
+          }
+        },
+        "ja" : {
+          "stringSet" : {
+            "state" : "translated",
+            "values" : [
+              "${applicationName}でレシピを書いて"
+            ]
+          }
+        }
+      }
+    }
+  },
+  "version" : "1.0"
+}

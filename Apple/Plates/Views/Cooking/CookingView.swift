@@ -1,3 +1,4 @@
+import AppIntents
 import AudioToolbox
 import CulinaryIntelligence
 import SwiftUI
@@ -20,6 +21,7 @@ struct CookingView: View {
     @State private var shakes = 0
     @State private var hasShaken = false
     @State private var isShowingTroubleshooting = false
+    @State private var router = IntentRouter.shared
 
     var body: some View {
         GeometryReader { proxy in
@@ -88,8 +90,32 @@ struct CookingView: View {
         }
         .sensoryFeedback(.warning, trigger: rings)
         .sensoryFeedback(.error, trigger: shakes)
-        .onAppear { UIApplication.shared.isIdleTimerDisabled = true }
-        .onDisappear { UIApplication.shared.isIdleTimerDisabled = false }
+        .onAppear {
+            UIApplication.shared.isIdleTimerDisabled = true
+            router.cover("cooking", isShown: true)
+        }
+        .onDisappear {
+            UIApplication.shared.isIdleTimerDisabled = false
+            router.stopCooking(recipe.id)
+            router.cover("cooking", isShown: false)
+        }
+        // Siri reads the step on screen, and a step it reads is scrolled to.
+        .onChange(of: page, initial: true) {
+            if currentPage < recipe.steps.count {
+                router.cook(recipe.id, at: currentPage)
+            } else {
+                router.stopCooking(recipe.id)
+            }
+        }
+        .onChange(of: router.requestedStep) {
+            guard let step = router.requestedStep else { return }
+            router.requestedStep = nil
+            withAnimation { page = step }
+        }
+        .userActivity(RecipeEntity.activityType) { activity in
+            activity.title = recipe.title
+            activity.appEntityIdentifier = EntityIdentifier(for: RecipeEntity.self, identifier: recipe.id)
+        }
     }
 
     private var currentPage: Int { page ?? 0 }
