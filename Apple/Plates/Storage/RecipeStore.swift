@@ -6,6 +6,10 @@ import Observation
 @MainActor
 @Observable
 final class RecipeStore {
+    /// The one store, shared by the main view and by Siri, so an intent reads and writes the
+    /// same library the screen shows.
+    static let shared = RecipeStore()
+
     private(set) var recipes: [Recipe] = []
     private(set) var loadError: String?
 
@@ -56,6 +60,7 @@ final class RecipeStore {
             loadError = error.localizedDescription
         }
         DrawnDishes.shared.load(from: directory)
+        RecipeIndex.update(recipes, in: directory)
         decideSignatures()
     }
 

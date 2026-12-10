@@ -1,3 +1,4 @@
+import AppIntents
 import CulinaryIntelligence
 import SwiftUI
 
@@ -163,6 +164,10 @@ struct RecipeDetailView: View {
         // The inventory is changed from the popover and from the main screen, so it is read
         // again whenever either could have changed it.
         .onAppear(perform: readInventory)
+        .userActivity(RecipeEntity.activityType, isActive: store != nil) { activity in
+            activity.title = recipe.title
+            activity.appEntityIdentifier = EntityIdentifier(for: RecipeEntity.self, identifier: recipe.id)
+        }
         .onChange(of: checking) { if checking == nil { readInventory() } }
         .onDisappear {
             if !isCooking { UIApplication.shared.isIdleTimerDisabled = false }

@@ -2,6 +2,12 @@
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
 <plist version="1.0">
 <dict>
+	<key>NSRemindersFullAccessUsageDescription</key>
+	<string>Plates adds the ingredients you ask for to a list in Reminders.</string>
+	<key>NSUserActivityTypes</key>
+	<array>
+		<string>com.tsubuzaki.Plates.Recipe</string>
+	</array>
 	<key>CFBundleURLTypes</key>
 	<array>
 		<dict>
