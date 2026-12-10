@@ -5696,6 +5696,23 @@
           }
         }
       }
+    },
+    "Intent.Find.EmptyInventory" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en-US" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Your inventory in Plates is empty. Add what you have under Inventory, or name the ingredients."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Platesの在庫が空です。「在庫」に持っているものを入れるか、材料の名前を言ってください。"
+          }
+        }
+      }
     }
   },
   "version" : "1.0"

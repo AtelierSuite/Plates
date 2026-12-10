@@ -117,7 +117,11 @@ struct FindRecipesIntent: AppIntent {
         let store = RecipeStore.shared
         var names = ingredients ?? []
         if usesInventory {
-            names += Pantry.ingredients.map(IconCatalog.displayName(for:))
+            let pantry = Pantry.ingredients
+            guard !pantry.isEmpty || !names.isEmpty else {
+                return .result(value: [], dialog: IntentDialog(stringLiteral: String(localized: "Intent.Find.EmptyInventory")))
+            }
+            names += pantry.map(IconCatalog.displayName(for:))
         }
         let matches = RecipeFinder.matches(in: store.recipes, having: names, tags: tag.map { [$0.tag] } ?? [])
             .prefix(10)
