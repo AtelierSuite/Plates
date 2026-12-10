@@ -274,9 +274,9 @@ struct AddToRemindersIntent: AppIntent {
             guard let fallback = events.defaultCalendarForNewReminders() else { throw PlatesIntentError.noReminderList }
             list = fallback
         }
-        var listed = await PlatesIntents.openItems(in: list, of: events)
+        var onList = await PlatesIntents.openItems(in: list, of: events)
         let lines = ingredients
-            .filter { listed.insert($0.item.trimmingCharacters(in: .whitespaces).lowercased()).inserted }
+            .filter { onList.insert($0.item.trimmingCharacters(in: .whitespaces).lowercased()).inserted }
             .map(Recipe.line(for:))
         guard !lines.isEmpty else {
             let text = formatted("Intent.Reminders.AllListed", found.title, list.title)
@@ -290,7 +290,7 @@ struct AddToRemindersIntent: AppIntent {
             try events.save(reminder, commit: false)
         }
         try events.commit()
-        let text = formatted("Intent.Reminders.Added", lines.count, list.title, found.title)
+        let text = formatted("Intent.Reminders.Added", list.title, found.title, listed(lines))
         return .result(value: lines, dialog: IntentDialog(stringLiteral: text))
     }
 }

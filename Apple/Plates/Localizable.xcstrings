@@ -4955,13 +4955,13 @@
         "en-US" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Added %1$lld items for %3$@ to %2$@."
+            "value" : "Added to %1$@ for %2$@: %3$@."
           }
         },
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "%3$@の材料を%1$lld件、%2$@に追加しました。"
+            "value" : "%2$@の材料を%1$@に追加しました：%3$@"
           }
         }
       }
@@ -5210,13 +5210,13 @@
         "en-US" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Change %1$@ from %2$@ servings to %3$lld? Every amount changes with it."
+            "value" : "Change %1$@ to serve %3$lld? It is written to serve %2$@, and every amount changes with it."
           }
         },
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "%1$@を%2$@から%3$lld人分に変えますか？材料の分量もすべて変わります。"
+            "value" : "%1$@を%3$lld人分に変えますか？今の人数は「%2$@」で、材料の分量もすべて変わります。"
           }
         }
       }
