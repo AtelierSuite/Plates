@@ -14,6 +14,24 @@ struct RecipeFinderTests {
             .map { try JSONDecoder().decode(Recipe.self, from: Data(contentsOf: $0)) }
     }
 
+    @Test func unlistedMeatIsNotMeatFree() {
+        func recipe(_ items: [String]) -> Recipe {
+            Recipe(
+                id: "test",
+                title: "Test",
+                time: "20 min",
+                serves: "2",
+                ingredients: IngredientSections(supermarket: items.map { Ingredient(item: $0, icon: "", amount: "") }),
+                tools: [],
+                steps: [],
+                troubleshooting: []
+            )
+        }
+        #expect(!recipe(["Spaghetti", "Bacon lardons"]).has(.meatFree))
+        #expect(!recipe(["Spaghetti", "Smoked anchovies"]).has(.meatFree))
+        #expect(recipe(["Spaghetti", "Parmesan"]).has(.meatFree))
+    }
+
     @Test func pluralNameFindsTheCatalogIngredient() throws {
         let recipe = try recipes("en-US").first { $0.id == "kimchi-fried-rice" }
         #expect(recipe?.carries("eggs") == true)

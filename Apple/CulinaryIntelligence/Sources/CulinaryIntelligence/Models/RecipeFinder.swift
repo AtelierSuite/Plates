@@ -43,11 +43,22 @@ extension Recipe {
         switch tag {
         case .quick: minutes <= RecipeTag.quickMinutes
         case .tried: tried == true
-        case .meatFree: !allIngredients.contains { Recipe.meatIcons.contains(IconCatalog.iconName(for: $0.icon) ?? "") }
+        case .meatFree: !allIngredients.contains(where: Recipe.isMeat)
         }
     }
 
     private static let meatIcons: Set<String> = Set(IngredientCategory.meat.icons + IngredientCategory.seafood.icons)
+    private static let meatNames: [String] = meatIcons.flatMap {
+        [$0.replacingOccurrences(of: "-", with: " "), IconCatalog.displayName(for: $0)]
+    }
+
+    /// Whether a line is meat or fish, by its icon, or by a meat or fish name written in it when
+    /// it has no icon, so a line written by hand such as "bacon lardons" still counts.
+    static func isMeat(_ ingredient: Ingredient) -> Bool {
+        if let icon = IconCatalog.iconName(for: ingredient.icon) { return meatIcons.contains(icon) }
+        if let asset = IconCatalog.ingredient(named: ingredient.item) { return meatIcons.contains(asset) }
+        return meatNames.contains { Step.mentions($0, in: ingredient.item) }
+    }
 
     /// Whether the recipe lists an ingredient by a name a cook says. The name is matched to the
     /// catalog first, so "leeks" finds the leek icon whatever language the recipe is written in,
