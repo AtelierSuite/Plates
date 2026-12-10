@@ -62,6 +62,7 @@ nonisolated enum PlatesIntentError: Error, CustomLocalizedStringResourceConverti
     case remindersDenied
     case noReminderList
     case unreadableFile
+    case unreadableServings
 
     var localizedStringResource: LocalizedStringResource {
         switch self {
@@ -70,6 +71,7 @@ nonisolated enum PlatesIntentError: Error, CustomLocalizedStringResourceConverti
         case .remindersDenied: "Intent.Error.RemindersDenied"
         case .noReminderList: "Intent.Error.NoReminderList"
         case .unreadableFile: "Intent.Error.UnreadableFile"
+        case .unreadableServings: "Intent.Error.UnreadableServings"
         }
     }
 }
@@ -198,8 +200,8 @@ struct GetIngredientsIntent: AppIntent {
     @MainActor
     func perform() async throws -> some IntentResult & ReturnsValue<[String]> & ProvidesDialog {
         var found = try PlatesIntents.recipe(for: recipe)
-        if let servings, let before = Recipe.servings(in: found.serves) {
-            found.scaleAmounts(by: Double(servings) / before)
+        if let servings {
+            try PlatesIntents.scale(&found, to: servings)
         }
         let lines = PlatesIntents.lines(of: found, onlyMissing: onlyMissing)
         let text: String
@@ -308,10 +310,9 @@ struct ScaleRecipeIntent: AppIntent {
     func perform() async throws -> some IntentResult & ReturnsValue<RecipeEntity> & ProvidesDialog {
         var found = try PlatesIntents.recipe(for: recipe)
         let prompt = formatted("Intent.Scale.Confirm", found.title, found.serves, servings)
+        guard Recipe.servings(in: found.serves) != nil else { throw PlatesIntentError.unreadableServings }
         try await requestConfirmation(actionName: .set, dialog: IntentDialog(stringLiteral: prompt))
-        if let before = Recipe.servings(in: found.serves) {
-            found.scaleAmounts(by: Double(servings) / before)
-        }
+        try PlatesIntents.scale(&found, to: servings)
         found.serves = String(servings)
         RecipeStore.shared.save(found)
         let text = formatted("Intent.Scale.Done", found.title, servings)
@@ -328,6 +329,13 @@ enum PlatesIntents {
             throw PlatesIntentError.recipeMissing
         }
         return recipe
+    }
+
+    /// Writes every amount up or down to a serving count. A recipe whose count cannot be read
+    /// is refused rather than given amounts that do not match what it says it serves.
+    static func scale(_ recipe: inout Recipe, to servings: Int) throws {
+        guard let before = Recipe.servings(in: recipe.serves) else { throw PlatesIntentError.unreadableServings }
+        recipe.scaleAmounts(by: Double(servings) / before)
     }
 
     static func lines(of recipe: Recipe, onlyMissing: Bool) -> [String] {

@@ -5509,6 +5509,23 @@
           }
         }
       }
+    },
+    "Intent.Error.UnreadableServings" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en-US" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Plates cannot read how many this recipe serves. Give the recipe a number of servings first."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "このレシピが何人分か読み取れません。先にレシピの人数を数字で入れてください。"
+          }
+        }
+      }
     }
   },
   "version" : "1.0"
