@@ -229,9 +229,15 @@ struct AddToRemindersIntent: AppIntent {
     @Parameter(title: "Intent.Reminders.List", description: "Intent.Reminders.List.Description")
     var listName: String?
 
+    @Parameter(title: "Intent.Ingredients.Servings", description: "Intent.Reminders.Servings.Description", inclusiveRange: (1, 100))
+    var servings: Int?
+
     @MainActor
     func perform() async throws -> some IntentResult & ReturnsValue<[String]> & ProvidesDialog {
-        let found = try PlatesIntents.recipe(for: recipe)
+        var found = try PlatesIntents.recipe(for: recipe)
+        if let servings {
+            try PlatesIntents.scale(&found, to: servings)
+        }
         let lines = PlatesIntents.lines(of: found, onlyMissing: onlyMissing)
         guard !lines.isEmpty else {
             return .result(value: [], dialog: IntentDialog(stringLiteral: String(localized: "Intent.Ingredients.NoneMissing")))

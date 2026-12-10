@@ -5526,6 +5526,23 @@
           }
         }
       }
+    },
+    "Intent.Reminders.Servings.Description" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en-US" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Add the amounts for this many servings. The recipe itself is not changed."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "この人数分の分量で追加します。レシピそのものは変わりません。"
+          }
+        }
+      }
     }
   },
   "version" : "1.0"

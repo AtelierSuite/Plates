@@ -37,8 +37,9 @@ Recipes come back with the best match first. The answer says what the first reci
    so the amounts match. This does not change the saved recipe.
 2. If nothing is missing, tell them they have everything and stop.
 3. Before adding anything, read the missing items back and ask whether to add them. Then call
-   Add Ingredients to Reminders with Only Missing turned on. Pass List only when the cook named
-   a list, such as Groceries.
+   Add Ingredients to Reminders with Only Missing turned on, and the same Servings you passed to
+   Get Ingredients, so the amounts on the list match the ones you read out. Pass List only when
+   the cook named a list, such as Groceries.
 4. For several recipes, add each one's missing items. Do not add the same item twice in one go.
 
 ## Afterwards
