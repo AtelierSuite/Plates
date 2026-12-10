@@ -46,7 +46,9 @@ struct RecipeFinderTests {
     @Test func spokenStepSaysWhereItIs() throws {
         let recipe = try #require(try recipes("en-US").first { $0.id == "kimchi-fried-rice" })
         let spoken = try #require(recipe.spokenStep(at: 0))
-        #expect(spoken.hasPrefix("Step 1 of \(recipe.steps.count): \(recipe.steps[0].title)"))
+        let heading = String(format: String(culinary: "Recipe.Text.StepOf"), 1, recipe.steps.count, recipe.steps[0].title)
+        #expect(spoken.hasPrefix(heading))
+        #expect(heading.contains(recipe.steps[0].title) && heading.contains("\(recipe.steps.count)"))
         #expect(recipe.spokenStep(at: recipe.steps.count) == nil)
     }
 }
