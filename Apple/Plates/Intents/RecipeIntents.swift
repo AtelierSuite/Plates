@@ -313,6 +313,7 @@ struct ScaleRecipeIntent: AppIntent {
         guard Recipe.servings(in: found.serves) != nil else { throw PlatesIntentError.unreadableServings }
         try await requestConfirmation(actionName: .set, dialog: IntentDialog(stringLiteral: prompt))
         try PlatesIntents.scale(&found, to: servings)
+        found.resizePans(to: String(servings))
         found.serves = String(servings)
         RecipeStore.shared.save(found)
         let text = formatted("Intent.Scale.Done", found.title, servings)
