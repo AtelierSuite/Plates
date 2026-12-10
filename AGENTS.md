@@ -111,8 +111,9 @@ asked of both the same way. Each client only sends a request and reads its strea
 `RecipeStore.shared` and `Pantry`. What they work out, such as which recipes carry an
 ingredient, is in the package's `RecipeFinder`.
 
-- `RecipeEntity` is indexed in Spotlight on every load of the store, with its ingredients and
-  tags as keywords, so Siri finds recipes by what is in them.
+- `RecipeEntity` is indexed in Spotlight with its ingredients and tags as keywords, so Siri
+  finds recipes by what is in them. `RecipeIndex` writes the whole library once a launch and
+  on a storage switch, and after that only the recipes a load finds changed or gone.
 - The deployment target stays at iOS 27.0. The intents take Siri's tool trait through
   `@available(iOS 27.3, *) extension …: ToolIntent {}`, which is what `@AppIntent(.tool)` adds,
   so they still run below 27.3. `RecipeDraft` (`@AppEntity(.generable)`) and its save intent

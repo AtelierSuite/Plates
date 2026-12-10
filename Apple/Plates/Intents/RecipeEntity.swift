@@ -113,20 +113,46 @@ nonisolated struct RecipeQuery: EntityStringQuery {
     }
 }
 
-/// Keeps the Spotlight index in step with the folder: every load writes the whole library
-/// again, so a recipe deleted, renamed, or left behind in the other storage location drops out.
+/// Keeps the Spotlight index in step with the folder. Saves come in bursts, as when every
+/// recipe's dish is decided after a load, so it waits for them to settle and then writes only
+/// the recipes that changed. The first write of a launch, and a new folder, write them all.
 @MainActor
 enum RecipeIndex {
-    private static var task: Task<Void, Never>?
+    private static var pending: Task<Void, Never>?
+    private static var writing: Task<Void, Never>?
+    private static var indexed: [String: Recipe] = [:]
+    private static var indexedDirectory: URL?
+    private static var hasWrittenAll = false
 
     static func update(_ recipes: [Recipe], in directory: URL?) {
-        task?.cancel()
-        let entities = recipes.map { RecipeEntity(recipe: $0, in: directory) }
-        task = Task {
-            let index = CSSearchableIndex.default()
-            try? await index.deleteAppEntities(ofType: RecipeEntity.self)
+        pending?.cancel()
+        pending = Task {
+            try? await Task.sleep(for: .seconds(1))
             guard !Task.isCancelled else { return }
-            try? await index.indexAppEntities(entities)
+            await writing?.value
+            guard !Task.isCancelled else { return }
+            writing = Task { await write(recipes, in: directory) }
         }
+    }
+
+    private static func write(_ recipes: [Recipe], in directory: URL?) async {
+        let index = CSSearchableIndex.default()
+        let current = Dictionary(recipes.map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first })
+        if !hasWrittenAll || directory != indexedDirectory {
+            try? await index.deleteAppEntities(ofType: RecipeEntity.self)
+            try? await index.indexAppEntities(recipes.map { RecipeEntity(recipe: $0, in: directory) })
+        } else {
+            let removed = indexed.keys.filter { current[$0] == nil }
+            let changed = recipes.filter { indexed[$0.id] != $0 }
+            if !removed.isEmpty {
+                try? await index.deleteAppEntities(identifiedBy: Array(removed), ofType: RecipeEntity.self)
+            }
+            if !changed.isEmpty {
+                try? await index.indexAppEntities(changed.map { RecipeEntity(recipe: $0, in: directory) })
+            }
+        }
+        indexed = current
+        indexedDirectory = directory
+        hasWrittenAll = true
     }
 }
