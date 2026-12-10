@@ -41,9 +41,11 @@ struct RecipeDraft {
 
     /// The draft in the site's schema. An ingredient written "pork belly: 300 g" is split at
     /// the last colon, and each is given the catalog's icon when its name is one the catalog has.
+    /// A step written "Fry the rice: stir it in" is split at the first colon into its title and
+    /// its text, and one with no title is numbered, so no step is left without text.
     var recipe: Recipe {
         let ingredients = ingredients.map { line -> Ingredient in
-            let parts = line.split(whereSeparator: { $0 == ":" || $0 == "：" })
+            let parts = line.split(whereSeparator: Self.isColon)
             let item = (parts.count > 1 ? parts.dropLast().joined(separator: ":") : line)
                 .trimmingCharacters(in: .whitespaces)
             let amount = parts.count > 1 ? String(parts.last ?? "").trimmingCharacters(in: .whitespaces) : ""
@@ -57,9 +59,24 @@ struct RecipeDraft {
             serves: String(serves),
             ingredients: IngredientSections(supermarket: ingredients.isEmpty ? nil : ingredients),
             tools: [],
-            steps: steps.map { Step(title: $0, points: []) },
+            steps: steps.enumerated().map { Self.step($1, number: $0 + 1) },
             troubleshooting: []
         )
+    }
+
+    private static func isColon(_ character: Character) -> Bool {
+        character == ":" || character == "："
+    }
+
+    private static func step(_ line: String, number: Int) -> Step {
+        let line = line.trimmingCharacters(in: .whitespaces)
+        if let colon = line.firstIndex(where: isColon) {
+            let title = line[..<colon].trimmingCharacters(in: .whitespaces)
+            let text = line[line.index(after: colon)...].trimmingCharacters(in: .whitespaces)
+            if !title.isEmpty, !text.isEmpty { return Step(title: title, points: [text]) }
+        }
+        let title = String(format: String(localized: "Intent.Draft.StepTitle"), number)
+        return Step(title: title, points: [line])
     }
 }
 
@@ -82,9 +99,8 @@ struct SaveRecipeDraftIntent: AppIntent {
     @MainActor
     func perform() async throws -> some IntentResult & ReturnsValue<RecipeEntity> & ProvidesDialog {
         let store = RecipeStore.shared
-        guard !draft.title.isEmpty, let saved = store.create(draft.recipe) else {
-            throw PlatesIntentError.unreadableFile
-        }
+        guard !draft.title.trimmingCharacters(in: .whitespaces).isEmpty else { throw PlatesIntentError.untitledDraft }
+        guard let saved = store.create(draft.recipe) else { throw PlatesIntentError.saveFailed }
         let text = String(format: String(localized: "Intent.Import.Done"), saved.title)
         return .result(
             value: RecipeEntity(recipe: saved, in: store.directory),

@@ -64,6 +64,8 @@ nonisolated enum PlatesIntentError: Error, CustomLocalizedStringResourceConverti
     case unreadableFile
     case unreadableServings
     case screenCovered
+    case untitledDraft
+    case saveFailed
 
     var localizedStringResource: LocalizedStringResource {
         switch self {
@@ -74,6 +76,8 @@ nonisolated enum PlatesIntentError: Error, CustomLocalizedStringResourceConverti
         case .unreadableFile: "Intent.Error.UnreadableFile"
         case .unreadableServings: "Intent.Error.UnreadableServings"
         case .screenCovered: "Intent.Error.ScreenCovered"
+        case .untitledDraft: "Intent.Error.UntitledDraft"
+        case .saveFailed: "Intent.Error.SaveFailed"
         }
     }
 }
@@ -313,7 +317,7 @@ struct ImportRecipeIntent: AppIntent {
             throw PlatesIntentError.unreadableFile
         }
         let store = RecipeStore.shared
-        guard let saved = store.create(store.asRead(read)) else { throw PlatesIntentError.unreadableFile }
+        guard let saved = store.create(store.asRead(read)) else { throw PlatesIntentError.saveFailed }
         let text = formatted("Intent.Import.Done", saved.title)
         return .result(value: entity(for: saved), dialog: IntentDialog(stringLiteral: text))
     }

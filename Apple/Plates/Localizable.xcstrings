@@ -5346,13 +5346,13 @@
         "en-US" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "The method, one step each, in the order it is cooked."
+            "value" : "The method, one step each, in the order it is cooked. Write each as a short title, a colon, then what to do, such as Fry the rice: stir in the rice and fry for 3 minutes."
           }
         },
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "作り方。作る順に1つずつ書きます。"
+            "value" : "作り方。作る順に1つずつ、短い見出し、コロン、することの順に書きます。例：ご飯を炒める：ご飯を加えて3分炒めます。"
           }
         }
       }
@@ -5591,6 +5591,57 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Platesで、調理モードなどの画面がレシピの上に開いています。閉じてから、もう一度頼んでください。"
+          }
+        }
+      }
+    },
+    "Intent.Draft.StepTitle" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en-US" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Step %lld"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "手順%lld"
+          }
+        }
+      }
+    },
+    "Intent.Error.UntitledDraft" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en-US" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The recipe needs a name before Plates can save it."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "保存するには、レシピに名前が必要です。"
+          }
+        }
+      }
+    },
+    "Intent.Error.SaveFailed" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en-US" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Plates could not save the recipe."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Platesはレシピを保存できませんでした。"
           }
         }
       }
