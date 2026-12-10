@@ -1,6 +1,6 @@
 ---
 name: plan-dinner
-description: Pick a recipe from the cook's Plates library for a meal, using what they have or what they name, and put what is missing on their shopping list in Reminders.
+description: Pick a recipe from the cook's Plates library for a meal, using what they have or what they name, and put what is missing on their shopping list in Reminders. Also for the same asks in Japanese, such as 今夜の献立を決めて, 今あるもので何が作れる, 足りない材料を買い物リストに入れて.
 ---
 
 # Plan a meal from Plates
@@ -46,6 +46,13 @@ Recipes come back with the best match first. The answer says what the first reci
 
 Offer to open the recipe with Open Recipe. If they want to start cooking now, the cook-hands-free
 skill covers reading the steps.
+
+## In Japanese
+
+The tools and their settings are shown in the cook's language. In Japanese, Find Recipes is
+レシピを探す, Use Inventory is 在庫を使う, Tag is タグ, Get Ingredients is 材料を調べる, Only
+Missing is 足りないものだけ, Servings is 人数, Add Ingredients to Reminders is
+材料をリマインダーに追加, List is リスト, and Open Recipe is レシピを開く.
 
 Write plainly and briefly. Say amounts as the recipe writes them. Use "to" for ranges, never a
 dash.

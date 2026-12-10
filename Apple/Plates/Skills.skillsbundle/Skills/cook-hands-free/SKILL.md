@@ -1,6 +1,6 @@
 ---
 name: cook-hands-free
-description: Walk the cook through a Plates recipe step by step by voice while their hands are busy, reading steps, ingredients, and amounts on request.
+description: Walk the cook through a Plates recipe step by step by voice while their hands are busy, reading steps, ingredients, and amounts on request. Also for the same asks in Japanese, such as 次の手順, もう一回読んで, 前の手順, 醤油はどれくらい.
 ---
 
 # Cook a Plates recipe hands-free
@@ -36,6 +36,13 @@ there are no more steps: pass that on, and do not read the last step again.
 - If they are cooking for more or fewer people than the recipe serves, pass Servings so the
   amounts match. Only call Change Servings if they ask to change the saved recipe, since it
   rewrites every amount.
+
+## In Japanese
+
+The tools and their settings are shown in the cook's language. In Japanese, Read Recipe Step
+is 手順を読む, Which Step is どの手順 (Next step is 次の手順, This step is 今の手順, Previous step
+is 前の手順, First step is 最初の手順), Step Number is 手順の番号, Get Ingredients is 材料を調べる,
+Servings is 人数, and Change Servings is 人数を変える.
 
 ## Tone
 
