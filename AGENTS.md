@@ -117,7 +117,8 @@ ingredient, is in the package's `RecipeFinder`.
 - The deployment target stays at iOS 27.0. The intents take Siri's tool trait through
   `@available(iOS 27.3, *) extension …: ToolIntent {}`, which is what `@AppIntent(.tool)` adds,
   so they still run below 27.3. `RecipeDraft` (`@AppEntity(.generable)`) and its save intent
-  exist only on 27.3.
+  exist only on 27.3. Import Recipe is left out of the tools, since Siri seldom has a file to
+  hand it, and stays a Shortcuts action.
 - Siri picks a tool by its title, description, and parameter descriptions, so write those
   for the model, in both languages.
 - Every intent asks for the phone to be unlocked (`.requiresAuthentication`), since each reads

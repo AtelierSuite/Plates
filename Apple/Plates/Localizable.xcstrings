@@ -5645,6 +5645,23 @@
           }
         }
       }
+    },
+    "Intent.Draft.Confirm" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en-US" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Add %@ to your recipes in Plates?"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@をPlatesのレシピに追加しますか？"
+          }
+        }
+      }
     }
   },
   "version" : "1.0"

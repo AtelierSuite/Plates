@@ -382,5 +382,4 @@ enum PlatesIntents {
 @available(iOS 27.3, *) extension GetIngredientsIntent: ToolIntent {}
 @available(iOS 27.3, *) extension AddToRemindersIntent: ToolIntent {}
 @available(iOS 27.3, *) extension NewRecipeIntent: ToolIntent {}
-@available(iOS 27.3, *) extension ImportRecipeIntent: ToolIntent {}
 @available(iOS 27.3, *) extension ScaleRecipeIntent: ToolIntent {}

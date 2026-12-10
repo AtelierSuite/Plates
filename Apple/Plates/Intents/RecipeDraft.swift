@@ -100,6 +100,8 @@ struct SaveRecipeDraftIntent: AppIntent {
     func perform() async throws -> some IntentResult & ReturnsValue<RecipeEntity> & ProvidesDialog {
         let store = RecipeStore.shared
         guard !draft.title.trimmingCharacters(in: .whitespaces).isEmpty else { throw PlatesIntentError.untitledDraft }
+        let prompt = String(format: String(localized: "Intent.Draft.Confirm"), draft.title)
+        try await requestConfirmation(actionName: .add, dialog: IntentDialog(stringLiteral: prompt))
         guard let saved = store.create(draft.recipe) else { throw PlatesIntentError.saveFailed }
         let text = String(format: String(localized: "Intent.Import.Done"), saved.title)
         return .result(
