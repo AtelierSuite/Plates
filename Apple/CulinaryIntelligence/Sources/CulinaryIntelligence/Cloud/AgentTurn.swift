@@ -34,10 +34,16 @@ nonisolated struct AgentToolCall: Equatable, Sendable {
     }
 }
 
+/// One thinking block returned by a model, kept verbatim for multi-turn tool use.
+nonisolated enum AgentThinkingBlock: Equatable, Sendable {
+    case thinking(text: String, signature: String)
+    case redacted(data: String)
+}
+
 /// One turn in an agent conversation, shared across Claude and OpenAI clients.
 nonisolated enum AgentMessage: Equatable, Sendable {
     case user(String)
-    case assistant(text: String, toolCalls: [AgentToolCall])
+    case assistant(text: String, toolCalls: [AgentToolCall], thinking: [AgentThinkingBlock] = [])
     case toolResult(callID: String, name: String, content: String, isError: Bool)
 }
 
@@ -53,4 +59,17 @@ nonisolated struct AgentReply: Equatable, Sendable {
     let text: String
     let toolCalls: [AgentToolCall]
     let stopReason: StopReason
+    let thinking: [AgentThinkingBlock]
+
+    init(
+        text: String,
+        toolCalls: [AgentToolCall],
+        stopReason: StopReason,
+        thinking: [AgentThinkingBlock] = []
+    ) {
+        self.text = text
+        self.toolCalls = toolCalls
+        self.stopReason = stopReason
+        self.thinking = thinking
+    }
 }

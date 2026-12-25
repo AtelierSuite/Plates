@@ -17,6 +17,7 @@ final class RecipeAgent {
     private(set) var thread: [AgentThreadItem] = []
     private var request = GenerationRequest()
     private var context = KitchenContext()
+    private var sessionAllowsIdeas = false
     private var lastPreview: Recipe?
 
     /// Maximum model turns per user action so the agent never loops indefinitely on a cook's key.
@@ -42,6 +43,7 @@ final class RecipeAgent {
     ) async throws -> Result {
         self.request = request
         self.context = context
+        self.sessionAllowsIdeas = allowIdeas
         self.messages = [.user(Self.initialPrompt(for: request, allowIdeas: allowIdeas))]
         self.thread = []
         self.lastPreview = nil
@@ -92,22 +94,23 @@ final class RecipeAgent {
         progress.status = String(culinary: "Generate.Agent.Status.Thinking")
         onProgress(progress)
 
-        let tools = allowIdeas
+        // Keep system, tools, and model fixed across turns so Opus 5.6 thinking signatures stay bound.
+        let tools = sessionAllowsIdeas
             ? RecipeAgentTools.definitions
             : RecipeAgentTools.definitions.filter { $0.name != "offer_ideas" }
+        let system = Self.systemInstructions(allowIdeas: sessionAllowsIdeas)
 
         var nudged = false
-        for turnIndex in 0..<Self.maxTurns {
+        for _ in 0..<Self.maxTurns {
             try Task.checkCancellation()
-            let role: WriterRole = (turnIndex == 0 && allowIdeas) ? .ideas : .write
             let reply = try await writer.turn(
-                role,
-                system: Self.systemInstructions(allowIdeas: allowIdeas),
+                .write,
+                system: system,
                 messages: messages,
                 tools: tools,
                 maximumTokens: Self.turnTokenLimit
             )
-            messages.append(.assistant(text: reply.text, toolCalls: reply.toolCalls))
+            messages.append(.assistant(text: reply.text, toolCalls: reply.toolCalls, thinking: reply.thinking))
 
             let prose = reply.text.trimmingCharacters(in: .whitespacesAndNewlines)
             if !prose.isEmpty {

@@ -8,10 +8,17 @@ struct RecipeAgentTests {
     @Test func claudeAgentBodyAndStreamAccumulator() throws {
         let messages: [AgentMessage] = [
             .user("Make mapo tofu"),
-            .assistant(text: "Checking pantry.", toolCalls: [
-                AgentToolCall(id: "call_1", name: "read_pantry", arguments: "{}"),
-                AgentToolCall(id: "call_2", name: "search_library", arguments: #"{"query":"tofu"}"#),
-            ]),
+            .assistant(
+                text: "Checking pantry.",
+                toolCalls: [
+                    AgentToolCall(id: "call_1", name: "read_pantry", arguments: "{}"),
+                    AgentToolCall(id: "call_2", name: "search_library", arguments: #"{"query":"tofu"}"#),
+                ],
+                thinking: [
+                    .thinking(text: "Need pantry first.", signature: "sig_1"),
+                    .redacted(data: "opaque"),
+                ]
+            ),
             .toolResult(callID: "call_1", name: "read_pantry", content: #"{"empty":true}"#, isError: false),
             .toolResult(callID: "call_2", name: "search_library", content: #"{"titles":[]}"#, isError: false),
         ]
@@ -23,9 +30,18 @@ struct RecipeAgentTests {
             maximumTokens: 1000
         )
         let body = try #require(try JSONSerialization.jsonObject(with: data) as? [String: Any])
+        #expect(body["model"] as? String == "claude-opus-5-6")
         let encodedMessages = try #require(body["messages"] as? [[String: Any]])
         // Consecutive tool results are grouped into one user message.
         #expect(encodedMessages.count == 3)
+        let assistantBlocks = try #require(encodedMessages[1]["content"] as? [[String: Any]])
+        #expect(assistantBlocks.count == 5)
+        #expect(assistantBlocks[0]["type"] as? String == "thinking")
+        #expect(assistantBlocks[0]["thinking"] as? String == "Need pantry first.")
+        #expect(assistantBlocks[0]["signature"] as? String == "sig_1")
+        #expect(assistantBlocks[1]["type"] as? String == "redacted_thinking")
+        #expect(assistantBlocks[1]["data"] as? String == "opaque")
+        #expect(assistantBlocks[2]["type"] as? String == "text")
         #expect(encodedMessages[2]["role"] as? String == "user")
         let resultBlocks = try #require(encodedMessages[2]["content"] as? [[String: Any]])
         #expect(resultBlocks.count == 2)
@@ -33,11 +49,19 @@ struct RecipeAgentTests {
         #expect(resultBlocks[1]["tool_use_id"] as? String == "call_2")
 
         var accumulator = ClaudeCloud.AgentAccumulator()
-        try accumulator.consume(event: #"{"type":"content_block_delta","index":0,"delta":{"type":"text_delta","text":"Let me check."}}"#)
-        try accumulator.consume(event: #"{"type":"content_block_start","index":1,"content_block":{"type":"tool_use","id":"tu_1","name":"read_pantry"}}"#)
-        try accumulator.consume(event: #"{"type":"content_block_delta","index":1,"delta":{"type":"input_json_delta","partial_json":"{}"}}"#)
+        try accumulator.consume(event: #"{"type":"content_block_start","index":0,"content_block":{"type":"thinking","thinking":"","signature":""}}"#)
+        try accumulator.consume(event: #"{"type":"content_block_delta","index":0,"delta":{"type":"thinking_delta","thinking":"Check pantry"}}"#)
+        try accumulator.consume(event: #"{"type":"content_block_delta","index":0,"delta":{"type":"signature_delta","signature":"sig_abc"}}"#)
+        try accumulator.consume(event: #"{"type":"content_block_start","index":1,"content_block":{"type":"redacted_thinking","data":"enc_xyz"}}"#)
+        try accumulator.consume(event: #"{"type":"content_block_delta","index":2,"delta":{"type":"text_delta","text":"Let me check."}}"#)
+        try accumulator.consume(event: #"{"type":"content_block_start","index":3,"content_block":{"type":"tool_use","id":"tu_1","name":"read_pantry"}}"#)
+        try accumulator.consume(event: #"{"type":"content_block_delta","index":3,"delta":{"type":"input_json_delta","partial_json":"{}"}}"#)
         try accumulator.consume(event: #"{"type":"message_delta","delta":{"stop_reason":"tool_use"}}"#)
         let reply = accumulator.reply
+        #expect(reply.thinking == [
+            .thinking(text: "Check pantry", signature: "sig_abc"),
+            .redacted(data: "enc_xyz"),
+        ])
         #expect(reply.text == "Let me check.")
         #expect(reply.stopReason == .toolUse)
         #expect(reply.toolCalls == [AgentToolCall(id: "tu_1", name: "read_pantry", arguments: "{}")])

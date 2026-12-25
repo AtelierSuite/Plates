@@ -231,7 +231,7 @@ final class OpenAICloud: KeyedWriter {
             switch message {
             case let .user(text):
                 input.append(["role": "user", "content": text])
-            case let .assistant(text, toolCalls):
+            case let .assistant(text, toolCalls, _):
                 if !text.isEmpty {
                     input.append(["role": "assistant", "content": text])
                 }
