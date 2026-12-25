@@ -670,6 +670,7 @@ struct RecipeDetailView: View {
            let before = Recipe.servings(in: recipe.serves),
            let after = Recipe.servings(in: text) {
             recipe.scaleAmounts(by: after / before)
+            recipe.resizePans(to: text)
         }
         recipe.serves = text
         save()

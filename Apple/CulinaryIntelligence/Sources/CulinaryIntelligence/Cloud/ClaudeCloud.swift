@@ -8,7 +8,7 @@ public enum ClaudeError: WriterAccountError, Equatable {
     case badKey
     /// The cook's Anthropic account has no credit left.
     case noCredit
-    /// The key is not allowed to use Claude Opus 5.5.
+    /// The key is not allowed to use Claude Opus 5.6.
     case notPermitted
     /// Too many requests on the cook's account for now.
     case rateLimited
@@ -53,7 +53,7 @@ extension WriterRole {
     /// and translates.
     var claudeModel: String {
         switch self {
-        case .write, .edit, .draw: "claude-opus-5-5"
+        case .write, .edit, .draw: "claude-opus-5-6"
         case .ideas, .plan, .parse: "claude-sonnet-5-5"
         case .decide, .toppings, .sort, .translate: "claude-haiku-5-5"
         }
@@ -232,9 +232,24 @@ final class ClaudeCloud: KeyedWriter {
             case let .user(text):
                 flushToolResults()
                 encodedMessages.append(["role": "user", "content": text])
-            case let .assistant(text, toolCalls):
+            case let .assistant(text, toolCalls, thinking):
                 flushToolResults()
                 var blocks: [[String: Any]] = []
+                for block in thinking {
+                    switch block {
+                    case let .thinking(thought, signature):
+                        blocks.append([
+                            "type": "thinking",
+                            "thinking": thought,
+                            "signature": signature,
+                        ])
+                    case let .redacted(data):
+                        blocks.append([
+                            "type": "redacted_thinking",
+                            "data": data,
+                        ])
+                    }
+                }
                 if !text.isEmpty {
                     blocks.append(["type": "text", "text": text])
                 }
@@ -281,18 +296,25 @@ final class ClaudeCloud: KeyedWriter {
         return (try? JSONSerialization.data(withJSONObject: object)) ?? Data()
     }
 
-    /// Reads streamed Anthropic SSE events for one agent turn, collecting prose and tool calls.
+    /// Reads streamed Anthropic SSE events for one agent turn, collecting thinking, prose, and tool calls.
     nonisolated struct AgentAccumulator {
         private var text = ""
+        private var pendingThinking: [Int: AgentThinkingBlock] = [:]
         private var pendingCalls: [Int: (id: String, name: String, arguments: String)] = [:]
         private var stopReason: AgentReply.StopReason = .endTurn
 
         var reply: AgentReply {
+            let thinking = pendingThinking.keys.sorted().compactMap { pendingThinking[$0] }
             let calls = pendingCalls.keys.sorted().compactMap { index -> AgentToolCall? in
                 guard let call = pendingCalls[index] else { return nil }
                 return AgentToolCall(id: call.id, name: call.name, arguments: call.arguments.isEmpty ? "{}" : call.arguments)
             }
-            return AgentReply(text: text, toolCalls: calls, stopReason: calls.isEmpty ? stopReason : .toolUse)
+            return AgentReply(
+                text: text,
+                toolCalls: calls,
+                stopReason: calls.isEmpty ? stopReason : .toolUse,
+                thinking: thinking
+            )
         }
 
         mutating func consume(event payload: String) throws {
@@ -301,16 +323,38 @@ final class ClaudeCloud: KeyedWriter {
             else { return }
             switch event.type {
             case "content_block_start":
-                if event.contentBlock?.type == "tool_use",
-                   let index = event.index,
-                   let id = event.contentBlock?.id,
-                   let name = event.contentBlock?.name {
-                    pendingCalls[index] = (id: id, name: name, arguments: "")
+                guard let index = event.index, let block = event.contentBlock else { return }
+                switch block.type {
+                case "thinking":
+                    pendingThinking[index] = .thinking(
+                        text: block.thinking ?? "",
+                        signature: block.signature ?? ""
+                    )
+                case "redacted_thinking":
+                    if let redacted = block.data {
+                        pendingThinking[index] = .redacted(data: redacted)
+                    }
+                case "tool_use":
+                    if let id = block.id, let name = block.name {
+                        pendingCalls[index] = (id: id, name: name, arguments: "")
+                    }
+                default:
+                    break
                 }
             case "content_block_delta":
                 guard let delta = event.delta else { return }
                 if delta.type == "text_delta", let piece = delta.text {
                     text += piece
+                } else if delta.type == "thinking_delta",
+                          let index = event.index,
+                          let piece = delta.thinking,
+                          case let .thinking(thought, signature) = pendingThinking[index] {
+                    pendingThinking[index] = .thinking(text: thought + piece, signature: signature)
+                } else if delta.type == "signature_delta",
+                          let index = event.index,
+                          let piece = delta.signature,
+                          case let .thinking(thought, signature) = pendingThinking[index] {
+                    pendingThinking[index] = .thinking(text: thought, signature: signature + piece)
                 } else if delta.type == "input_json_delta",
                           let index = event.index,
                           let piece = delta.partialJSON,
@@ -322,6 +366,7 @@ final class ClaudeCloud: KeyedWriter {
                 switch event.delta?.stopReason {
                 case "refusal": throw ClaudeError.refused
                 case "max_tokens": throw CloudError.cutOff
+                case "schema_enforcement_failed": throw IntelligenceError.empty
                 case "tool_use": stopReason = .toolUse
                 default: stopReason = .endTurn
                 }
@@ -338,16 +383,21 @@ final class ClaudeCloud: KeyedWriter {
             let type: String?
             let id: String?
             let name: String?
+            let thinking: String?
+            let signature: String?
+            let data: String?
         }
 
         struct Delta: Decodable {
             let type: String?
             let text: String?
+            let thinking: String?
+            let signature: String?
             let partialJSON: String?
             let stopReason: String?
 
             enum CodingKeys: String, CodingKey {
-                case type, text
+                case type, text, thinking, signature
                 case partialJSON = "partial_json"
                 case stopReason = "stop_reason"
             }
@@ -380,6 +430,7 @@ final class ClaudeCloud: KeyedWriter {
             switch event.delta?.stopReason {
             case "refusal": throw ClaudeError.refused
             case "max_tokens": throw CloudError.cutOff
+            case "schema_enforcement_failed": throw IntelligenceError.empty
             default: return nil
             }
         case "error":

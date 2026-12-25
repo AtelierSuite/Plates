@@ -680,6 +680,7 @@ public final class RecipeGenerator {
         request: GenerationRequest
     ) async throws -> (text: String, written: WrittenRecipe) {
         var best: (text: String, written: WrittenRecipe, failures: [DraftCheck])?
+        trace?.cutOff = false
         for _ in 1...Self.draftAttempts {
             if let best {
                 guard !best.failures.isEmpty, (cloud.writesRemaining ?? 0) >= 2 else { break }
@@ -690,6 +691,9 @@ public final class RecipeGenerator {
             do {
                 text = try await write(english)
             } catch {
+                if case CloudError.cutOff = error {
+                    trace?.cutOff = true
+                }
                 guard best != nil, !(error is CancellationError) else { throw error }
                 endStep(detail: error.localizedDescription, status: .failed)
                 break
@@ -698,6 +702,9 @@ public final class RecipeGenerator {
             endStep(detail: written.title)
             beginStep("check", String(culinary: "Generate.Agent.Status.Check"))
             let failures = DraftCheck.failures(in: written, request: checked)
+            if trace?.draftCheckFailures == nil {
+                trace?.draftCheckFailures = failures.map(\.rawValue)
+            }
             endStep(
                 detail: failures.isEmpty
                     ? String(culinary: "Generate.Agent.Summary.Valid")
@@ -988,9 +995,8 @@ public final class RecipeGenerator {
     /// other pass and is tried again.
     static let lineTokenLimit = 600
 
-    /// Gemma's temperature for the recipe write. It is the 0.7 the Kitchen screening used until
-    /// the generation evals settle on a lower value, where one recipe has to come out right.
-    static let writeTemperature = 0.7
+    /// Gemma's temperature for the recipe write, lower than ideas for more consistent amounts and timings.
+    static let writeTemperature = 0.5
 
     /// The same limit for a section sorted from the whole text, which writes every line of it.
     private static let wholeTokenLimit = 2400

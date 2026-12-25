@@ -1211,6 +1211,23 @@
         }
       }
     },
+    "Edit.Scale.Step.BoilTime": {
+      "extractionState": "manual",
+      "localizations": {
+        "en-US": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Serves %1$@ instead of %2$@: allow about %3$@ more minutes to come to a boil."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%2$@人分ではなく%1$@人分なら、沸騰までさらに%3$@分ほど見込んでください。"
+          }
+        }
+      }
+    },
     "Edit.Scale.Tool.Batches": {
       "extractionState": "manual",
       "localizations": {

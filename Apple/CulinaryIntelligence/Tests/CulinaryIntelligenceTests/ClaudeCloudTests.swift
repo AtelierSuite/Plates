@@ -32,7 +32,7 @@ struct ClaudeCloudTests {
                                  message: "Your credit balance is too low to access the Anthropic API.") == .noCredit)
         #expect(ClaudeError.from(status: 402, type: "billing_error", message: nil) == .noCredit)
         #expect(ClaudeError.from(status: 403, type: "permission_error", message: nil) == .notPermitted)
-        #expect(ClaudeError.from(status: 404, type: "not_found_error", message: "model: claude-opus-5-5") == .notPermitted)
+        #expect(ClaudeError.from(status: 404, type: "not_found_error", message: "model: claude-opus-5-6") == .notPermitted)
         #expect(ClaudeError.from(status: 429, type: "rate_limit_error", message: nil) == .rateLimited)
         #expect(ClaudeError.from(status: 529, type: "overloaded_error", message: nil) == .overloaded)
         #expect(ClaudeError.from(status: 400, type: "invalid_request_error", message: "bad") == .server(400, "bad"))
@@ -41,7 +41,7 @@ struct ClaudeCloudTests {
     @Test func sendsNoSamplingOrThinkingSettings() throws {
         let data = ClaudeCloud.body(.write, system: "S", prompt: "P", maximumTokens: 1400)
         let body = try #require(try JSONSerialization.jsonObject(with: data) as? [String: Any])
-        #expect(body["model"] as? String == "claude-opus-5-5")
+        #expect(body["model"] as? String == "claude-opus-5-6")
         #expect(body["max_tokens"] as? Int == 1400 + ClaudeCloud.thinkingAllowance)
         #expect(body["system"] as? String == "S")
         #expect(body["stream"] as? Bool == true)
@@ -57,6 +57,12 @@ struct ClaudeCloudTests {
         }
     }
 
+    @Test func rejectsSchemaEnforcementFailureForRetry() {
+        #expect(throws: IntelligenceError.self) {
+            try ClaudeCloud.text(inEvent: #"{"type":"message_delta","delta":{"stop_reason":"schema_enforcement_failed"}}"#)
+        }
+    }
+
     @Test func sendsTheExampleAsAnEarlierExchange() throws {
         let data = ClaudeCloud.body(.write, system: "S", example: (ask: "A", answer: "B"), prompt: "P", maximumTokens: 10)
         let body = try #require(try JSONSerialization.jsonObject(with: data) as? [String: Any])
@@ -67,7 +73,7 @@ struct ClaudeCloudTests {
 
     @Test func sendsEachRoleToItsModel() throws {
         let models: [(WriterRole, String)] = [
-            (.write, "claude-opus-5-5"), (.edit, "claude-opus-5-5"), (.draw, "claude-opus-5-5"),
+            (.write, "claude-opus-5-6"), (.edit, "claude-opus-5-6"), (.draw, "claude-opus-5-6"),
             (.ideas, "claude-sonnet-5-5"), (.plan, "claude-sonnet-5-5"), (.parse, "claude-sonnet-5-5"),
             (.decide, "claude-haiku-5-5"), (.toppings, "claude-haiku-5-5"),
             (.sort, "claude-haiku-5-5"), (.translate, "claude-haiku-5-5"),
@@ -160,7 +166,7 @@ struct ClaudeCloudTests {
     @Test func reportsAMidStreamRefusal() async throws {
         let refusal = """
         event: message_start
-        data: {"type":"message_start","message":{"id":"msg_1","type":"message","role":"assistant","content":[],"model":"claude-opus-5-5"}}
+        data: {"type":"message_start","message":{"id":"msg_1","type":"message","role":"assistant","content":[],"model":"claude-opus-5-6"}}
 
         event: message_delta
         data: {"type":"message_delta","delta":{"stop_reason":"refusal"},"usage":{"output_tokens":0}}
@@ -194,7 +200,7 @@ struct ClaudeCloudTests {
 
     private static let recordedStream = """
     event: message_start
-    data: {"type":"message_start","message":{"id":"msg_1","type":"message","role":"assistant","content":[],"model":"claude-opus-5-5","stop_reason":null,"usage":{"input_tokens":20,"output_tokens":1}}}
+    data: {"type":"message_start","message":{"id":"msg_1","type":"message","role":"assistant","content":[],"model":"claude-opus-5-6","stop_reason":null,"usage":{"input_tokens":20,"output_tokens":1}}}
 
     event: content_block_start
     data: {"type":"content_block_start","index":0,"content_block":{"type":"thinking","thinking":"","signature":""}}

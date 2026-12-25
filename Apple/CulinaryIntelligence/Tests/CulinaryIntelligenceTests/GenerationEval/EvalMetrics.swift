@@ -31,9 +31,9 @@ struct EvalRun: Codable, Sendable {
 
     var succeeded: Bool
     var error: String?
-    /// Nil when the run cannot tell. See `GenerationTrace.cutOff`.
+    /// Nil when no write ran. See `GenerationTrace.cutOff`.
     var cutOff: Bool?
-    /// Nil until the draft checks exist. See `GenerationTrace.draftCheckFailures`.
+    /// Nil when no draft check ran. See `GenerationTrace.draftCheckFailures`.
     var draftCheckFailures: [String]?
     var sortedWholeShopping: Bool
     var sortedWholeMethod: Bool
@@ -123,7 +123,7 @@ struct EvalRun: Codable, Sendable {
 struct EvalSummary: Codable, Sendable {
     var runs: Int
     var succeeded: Int
-    /// Runs the draft checks failed, out of the runs they were applied to. Nil until they exist.
+    /// Runs the draft checks failed, out of the runs they were applied to.
     var draftCheckFailed: Int?
     var cutOff: Int?
     var sortedWholeShopping: Int

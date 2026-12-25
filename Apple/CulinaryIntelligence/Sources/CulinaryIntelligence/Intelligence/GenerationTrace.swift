@@ -22,13 +22,11 @@ final class GenerationTrace {
     /// What stopped the run, when something did.
     var error: (any Error)?
 
-    /// Whether Gemma stopped at the token limit. Nil means the run cannot tell. Set it where
-    /// the Worker's finish reason reaches the app (PR #19, which ends a cut-off answer in
-    /// `CloudError.cutOff`).
+    /// Whether Gemma stopped at the token limit (`CloudError.cutOff`). Nil if no write ran.
     var cutOff: Bool?
 
-    /// What the draft consistency checks found wrong with Gemma's text, empty when it passed.
-    /// Nil until those checks exist (issue #4); the generator sets it where they run.
+    /// What the draft consistency checks found wrong with Gemma's first draft, empty when it
+    /// passed. Nil if the run never reached the draft checks.
     var draftCheckFailures: [String]?
 
     init() {}
