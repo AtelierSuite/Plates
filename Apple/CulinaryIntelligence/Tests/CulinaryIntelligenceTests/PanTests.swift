@@ -132,6 +132,61 @@ struct PanTests {
         #expect(Recipe.centimeters(in: "24cmのフライパンでも作れます。") == 24)
         #expect(Recipe.centimeters(in: "Big enough for 2 litres at a rolling boil.") == nil)
     }
+
+    @Test func addsTimeWhenBatchesAreNeeded() throws {
+        let kimchi = scaled(try sample("kimchi-fried-rice"), to: "6")
+        #expect(kimchi.time == "31 min")
+        let kimchiJA = scaled(try sample("kimchi-fried-rice", "ja"), to: "6")
+        #expect(kimchiJA.time == "31分")
+        let egg = scaled(try sample("egg-fried-rice"), to: "4")
+        #expect(egg.time == "25 min")
+    }
+
+    @Test func addsBoilTimeAndNoteWhenPotScalesUp() throws {
+        let curry = scaled(try sample("seafood-curry"), to: "6")
+        #expect(curry.steps[4].points.last == "Serves 6 instead of 2: allow about 10 more minutes to come to a boil.")
+        #expect(curry.time == "61 min")
+        let curryJA = scaled(try sample("seafood-curry", "ja"), to: "6")
+        #expect(curryJA.steps[4].points.last == "2人分ではなく6人分なら、沸騰までさらに10分ほど見込んでください。")
+        #expect(curryJA.time == "1時間1分")
+        let carbonara = scaled(try sample("spaghetti-carbonara"), to: "6")
+        #expect(carbonara.steps[2].points.last == "Serves 6 instead of 2: allow about 10 more minutes to come to a boil.")
+        #expect(carbonara.time == "43 min")
+    }
+
+    @Test func scalingDownLeavesTimeUnchanged() throws {
+        let curry = try sample("seafood-curry")
+        #expect(scaled(curry, to: "1").time == curry.time)
+        let kimchi = try sample("kimchi-fried-rice")
+        #expect(scaled(kimchi, to: "1").time == kimchi.time)
+    }
+
+    @Test func unsizedPotOnlyRecipeRoundTripsTimeAndBoilNote() {
+        let stew = Recipe(
+            id: "beef-stew",
+            title: "Beef Stew",
+            time: "90 min",
+            serves: "4",
+            tried: nil,
+            ingredients: IngredientSections(),
+            tools: [Tool(name: "Dutch oven", icon: "img/tools/dutch-oven.svg", required: true, note: nil)],
+            steps: [
+                Step(title: "Bring to a boil", icons: ["img/tools/dutch-oven.svg"], points: ["Bring the broth to a boil, then lower the heat."]),
+            ],
+            troubleshooting: []
+        )
+        let doubled = scaled(stew, to: "8")
+        #expect(doubled.time == "95 min")
+        #expect(doubled.steps[0].points.last == "Serves 8 instead of 4: allow about 5 more minutes to come to a boil.")
+        let back = scaled(scaled(doubled, to: "12"), to: "4")
+        #expect(back == stew)
+    }
+
+    @Test func readsStepMinutesIncludingRanges() {
+        #expect(Recipe.stepMinutes(in: "Cook for 6 to 8 minutes.") == 8)
+        #expect(Recipe.stepMinutes(in: "脂が透明になり、身が色づくまで6分から8分。") == 8)
+        #expect(Recipe.stepMinutes(in: "Cook down for 30 seconds.") == 0)
+    }
 }
 
 private extension Recipe {

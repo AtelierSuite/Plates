@@ -21,26 +21,169 @@ extension Recipe {
     public mutating func resizePans(to serves: String) {
         guard let target = Recipe.servings(in: serves) else { return }
         let language = writtenLanguage
+        let currentCount = Recipe.servings(in: self.serves)
+
+        let stepWrittenFor = steps.lazy
+            .flatMap(\.points)
+            .compactMap { PanLine.boilTime.firstMatch(in: $0)?.arguments[2] }
+            .first
         steps = steps.map(\.withoutPanLines)
+
+        var cleanedNotes: [Int: String?] = [:]
+        var toolWrittenFor: String?
+        var skippedTools: Set<Int> = []
         for index in tools.indices {
-            guard let vessel = tools[index].vessel else { continue }
+            guard tools[index].vessel != nil else { continue }
             let (note, writtenFor) = Self.withoutSizeLine(tools[index].note)
-            if writtenFor == nil, let note, Self.mentionsServings(note) { continue }
-            let base = writtenFor ?? self.serves
-            guard let count = Recipe.servings(in: base) else { continue }
-            let size = note.flatMap(Self.centimeters)
-            let fit = vessel.fit(size, from: count, to: target)
+            if writtenFor == nil, let note, Self.mentionsServings(note) {
+                skippedTools.insert(index)
+                continue
+            }
+            if let writtenFor, toolWrittenFor == nil {
+                toolWrittenFor = writtenFor
+            }
+            cleanedNotes[index] = note
             tools[index].note = note
-            guard let line = Self.sizeLine(
-                fit, from: size, serves: Self.figure(target), writtenFor: Self.figure(count), in: language
-            ) else { continue }
-            tools[index].note = Self.appending(line, to: note)
-            guard fit.batches > 1, let step = firstStep(using: tools[index]) else { continue }
-            let point = PanLine.batches.written(in: language, String(fit.batches))
-            if !steps[step].points.contains(where: Self.mentionsBatches) {
-                steps[step].points.append(point)
+        }
+
+        let previousWrittenFor = toolWrittenFor ?? stepWrittenFor
+        guard let baseCount = Recipe.servings(in: previousWrittenFor ?? self.serves) else { return }
+
+        let previousExtra = if previousWrittenFor != nil, let currentCount {
+            extraMinutes(from: baseCount, to: currentCount, skipping: skippedTools)
+        } else {
+            0
+        }
+        let newExtra = extraMinutes(from: baseCount, to: target, skipping: skippedTools)
+
+        let baseFigure = Self.figure(baseCount)
+        let targetFigure = Self.figure(target)
+        let boilExtra = Self.extraBoilMinutes(from: baseCount, to: target)
+
+        for index in tools.indices where !skippedTools.contains(index) {
+            guard let vessel = tools[index].vessel else { continue }
+            let note = cleanedNotes[index] ?? nil
+            let size = note.flatMap(Self.centimeters)
+            let fit = vessel.fit(size, from: baseCount, to: target)
+            if let line = Self.sizeLine(
+                fit, from: size, serves: targetFigure, writtenFor: baseFigure, in: language
+            ) {
+                tools[index].note = Self.appending(line, to: note)
+                if fit.batches > 1, let step = firstStep(using: tools[index]) {
+                    let point = PanLine.batches.written(in: language, String(fit.batches))
+                    if !steps[step].points.contains(where: Self.mentionsBatches) {
+                        steps[step].points.append(point)
+                    }
+                }
+            }
+            if vessel == .pot, boilExtra > 0, let step = firstBoilingStep(using: tools[index]) {
+                let point = PanLine.boilTime.written(in: language, targetFigure, baseFigure, String(boilExtra))
+                if !steps[step].points.contains(where: Self.mentionsBoilTime) {
+                    steps[step].points.append(point)
+                }
             }
         }
+
+        if let currentMinutes = Recipe.minutes(in: time) {
+            let baseMinutes = max(1, currentMinutes - previousExtra)
+            let updatedMinutes = baseMinutes + newExtra
+            if updatedMinutes != currentMinutes {
+                time = Self.formatScaledTime(updatedMinutes, like: time)
+            }
+        }
+    }
+
+    private func extraMinutes(from base: Double, to target: Double, skipping skipped: Set<Int>) -> Int {
+        var extra = 0
+        var addedBoil = false
+        let boilExtra = Self.extraBoilMinutes(from: base, to: target)
+        for index in tools.indices where !skipped.contains(index) {
+            guard let vessel = tools[index].vessel else { continue }
+            let size = tools[index].note.flatMap(Self.centimeters)
+            let fit = vessel.fit(size, from: base, to: target)
+            if fit.batches > 1 {
+                let batchMinutes = panCookingMinutes(using: tools[index])
+                extra += batchMinutes * (fit.batches - 1)
+            }
+            if vessel == .pot, !addedBoil, boilExtra > 0, firstBoilingStep(using: tools[index]) != nil {
+                extra += boilExtra
+                addedBoil = true
+            }
+        }
+        return extra
+    }
+
+    /// Extra minutes for a pot to come to a boil when scaled up by at least 1.5x.
+    static func extraBoilMinutes(from base: Double, to target: Double) -> Int {
+        guard base > 0 else { return 0 }
+        let ratio = target / base
+        guard ratio >= 1.5 - 0.001 else { return 0 }
+        let steps = max(1, Int((ratio - 1.0).rounded()))
+        return min(15, steps * 5)
+    }
+
+    /// Minutes spent cooking in a pan across the steps that use it, clamped for a single batch.
+    private func panCookingMinutes(using tool: Tool) -> Int {
+        guard let start = firstStep(using: tool) else { return 0 }
+        let icon = IconCatalog.iconName(for: tool.icon)
+        var total = 0
+        for step in steps[start...] {
+            let usesTool = step.icons?.contains { IconCatalog.iconName(for: $0) == icon } == true
+                || ([step.title] + step.points).contains { $0.localizedCaseInsensitiveContains(tool.name) }
+            guard usesTool else { continue }
+            total += step.points.reduce(0) { $0 + Self.stepMinutes(in: $1) }
+        }
+        guard total > 0 else { return 5 }
+        return min(total, 20)
+    }
+
+    /// Minutes written in one step point, taking the upper figure of a range ("6 to 8 minutes" or "6分から8分" -> 8).
+    static func stepMinutes(in text: String) -> Int {
+        var sum = 0
+        for match in text.matches(of: #/(?:\d+\s*(?:minutes?|mins?|分)?\s*(?:to|or|から|~|〜|-)\s*)?(\d+)\s*(?:minutes?|mins?\b|分)/#.ignoresCase()) {
+            sum += Int(match.1) ?? 0
+        }
+        return sum
+    }
+
+    private func firstBoilingStep(using tool: Tool) -> Int? {
+        let icon = IconCatalog.iconName(for: tool.icon)
+        func usesTool(_ step: Step) -> Bool {
+            step.icons?.contains { IconCatalog.iconName(for: $0) == icon } == true
+                || ([step.title] + step.points).contains { $0.localizedCaseInsensitiveContains(tool.name) }
+        }
+        if let index = steps.firstIndex(where: { usesTool($0) && Self.bringsToBoil($0) }) {
+            return index
+        }
+        return steps.firstIndex { usesTool($0) && Self.simmers($0) }
+    }
+
+    static func bringsToBoil(_ step: Step) -> Bool {
+        let texts = [step.title] + step.points
+        return texts.contains { text in
+            if text.contains(#/(?i)\b(?:below|not|never|without)\s+(?:a\s+)?boil(?:ing)?\b/#) { return false }
+            if text.contains(#/煮立て(?:ない|ません|ず)/#) { return false }
+            return text.contains(#/(?i)\bboil(?:s|ed|ing)?\b|沸かし|沸かす|沸い|沸騰|煮立/#)
+        }
+    }
+
+    private static func simmers(_ step: Step) -> Bool {
+        let texts = [step.title] + step.points
+        return texts.contains { text in
+            if text.contains(#/(?i)\bthrough\s+the\s+simmer\b/#) { return false }
+            return text.contains(#/(?i)\bsimmer(?:s|ed|ing)?\b|煮込|分煮/#)
+        }
+    }
+
+    static func mentionsBoilTime(_ text: String) -> Bool {
+        text.contains(#/(?i)(?:more|extra)\s+minutes?\s+to\s+(?:come\s+to\s+a\s+)?boil|longer\s+to\s+(?:come\s+to\s+a\s+)?boil|沸騰まで.*(?:長|見込|時間|分)/#)
+    }
+
+    static func formatScaledTime(_ minutes: Int, like original: String) -> String {
+        guard original.contains("分") || original.contains("時間") else { return "\(minutes) min" }
+        let hours = minutes / 60, rest = minutes % 60
+        guard hours > 0 else { return "\(rest)分" }
+        return rest == 0 ? "\(hours)時間" : "\(hours)時間\(rest)分"
     }
 
     /// The line a pan or pot's note ends with for the new count, or none when the same pan does.
@@ -138,7 +281,7 @@ extension Step {
     /// The step without the batches code wrote into it for a new serving count.
     var withoutPanLines: Step {
         var step = self
-        step.points.removeAll(where: PanLine.batches.matches)
+        step.points.removeAll { PanLine.batches.matches($0) || PanLine.boilTime.matches($0) }
         return step
     }
 }
@@ -211,6 +354,7 @@ struct PanLine {
     static let sizeAndBatches = PanLine("Edit.Scale.Tool.SizeAndBatches")
     static let batchesOnly = PanLine("Edit.Scale.Tool.Batches")
     static let batches = PanLine("Edit.Scale.Step.Batches")
+    static let boilTime = PanLine("Edit.Scale.Step.BoilTime")
 
     private let key: String.LocalizationValue
     /// Each language's line as a pattern, with the argument each capture group reads.
