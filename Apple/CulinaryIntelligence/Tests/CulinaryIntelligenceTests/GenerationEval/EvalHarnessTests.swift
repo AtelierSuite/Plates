@@ -98,4 +98,27 @@ struct EvalHarnessTests {
         #expect(summary.cutOff == nil)
         #expect(summary.draftCheckFailed == nil)
     }
+
+    @Test func summaryCountsDraftChecksAndCutOffs() {
+        let request = EvalRequests.english[0]
+        let clean = GenerationTrace()
+        clean.cutOff = false
+        clean.draftCheckFailures = []
+
+        let failed = GenerationTrace()
+        failed.cutOff = true
+        failed.draftCheckFailures = [DraftCheck.salt.rawValue, DraftCheck.stepTimes.rawValue]
+
+        let summary = EvalSummary([
+            EvalRun(request: request, run: 1, seconds: 1, trace: clean),
+            EvalRun(request: request, run: 2, seconds: 2, trace: failed),
+        ])
+        #expect(summary.cutOff == 1)
+        #expect(summary.draftCheckFailed == 1)
+    }
+
+    @Test func writeTemperatureIsLowerThanIdeaTemperature() {
+        #expect(RecipeGenerator.writeTemperature == 0.5)
+        #expect(RecipeGenerator.ideaTemperature == 0.7)
+    }
 }

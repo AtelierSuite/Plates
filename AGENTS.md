@@ -61,7 +61,7 @@ left.
 `GenerationEvalTests` in the package's tests runs the fixed requests in `EvalRequests` through
 `RecipeGenerator.generate` and writes what each run did to JSON: whether a section was sorted
 from the whole text, how many lines were lost or added between Gemma's text and the recipe,
-and, once their hooks on `GenerationTrace` are filled, the draft checks and the cut-off. It
+and the draft checks and cut-off recorded on `GenerationTrace`. It
 only runs with `PLATES_EVAL=1`. The command is in the test's comment.
 
 - It is an eval: it sends every request to Gemma and Apple Intelligence. Measure a generation
@@ -74,7 +74,7 @@ only runs with `PLATES_EVAL=1`. The command is in the test's comment.
 
 A cook can pick Claude as the writer in the Recipe Model page and run it on their own Anthropic
 key. While Claude writes, every pass goes to Claude instead of Plates and Apple
-Intelligence, and `ClaudeRole` picks the model: Opus 5.5 writes, edits, and draws icons, Sonnet
+Intelligence, and `ClaudeRole` picks the model: Opus 5.6 writes, edits, and draws icons, Sonnet
 5.5 offers ideas, plans a request, and reads a shared page, and Haiku 5.5 picks an idea, says what
 shows on a dish, sorts lines, and translates. Every role runs at medium effort.
 
