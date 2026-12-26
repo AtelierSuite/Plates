@@ -88,6 +88,11 @@ struct CookingView: View {
             rings += 1
             AudioServicesPlayAlertSound(SystemSoundID(1005))
         }
+        // The view's own alarm stops with the app, so a notification rings once it is off screen.
+        .task(id: timer.endDate) {
+            CookingTimerAlert.cancel()
+            if let end = timer.endDate { await CookingTimerAlert.schedule(at: end, for: recipe.title) }
+        }
         .sensoryFeedback(.warning, trigger: rings)
         .sensoryFeedback(.error, trigger: shakes)
         .onAppear {
@@ -96,6 +101,7 @@ struct CookingView: View {
         }
         .onDisappear {
             UIApplication.shared.isIdleTimerDisabled = false
+            CookingTimerAlert.cancel()
             router.stopCooking(recipe.id)
             router.cover("cooking", isShown: false)
         }
