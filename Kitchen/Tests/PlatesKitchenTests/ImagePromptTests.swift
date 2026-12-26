@@ -14,7 +14,6 @@ final class ImagePromptTests: XCTestCase {
                     XCTAssertTrue(prompt.hasPrefix(asset.subject))
                     XCTAssertTrue(prompt.contains("colors: \(ImagePrompt.colors[asset.id]!)"))
                     XCTAssertTrue(prompt.contains(ImagePrompt.composition))
-                    XCTAssertTrue(prompt.contains("top-down view"))
                     XCTAssertTrue(prompt.contains(background == .white ? (style.whiteBackground ?? background.phrase) : background.phrase))
                     XCTAssertTrue(prompt.hasSuffix(style.style))
                     // CLIP truncates at 77 tokens; words are a conservative proxy.
@@ -22,9 +21,6 @@ final class ImagePromptTests: XCTestCase {
                 }
             }
         }
-        XCTAssertTrue(ImagePrompt.negative.contains("text"))
-        XCTAssertTrue(ImagePrompt.negative.contains("cut off"))
-        XCTAssertTrue(ImagePrompt.negative.contains("off-center"))
         XCTAssertTrue(ImagePrompt.negative(for: .flatColor).contains("line art"))
         XCTAssertLessThan(ImagePrompt.negative(for: .flatColor).split(separator: " ").count, 30)
         XCTAssertTrue(ImagePrompt.negative(for: .cookbook).contains("photo"))

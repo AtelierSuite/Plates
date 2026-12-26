@@ -262,7 +262,9 @@ final class ImageRunner: ObservableObject {
                 }
                 return RecutJob(index: job.index, run: run)
             } onResult: { result in
-                self.runs[result.index] = result.run
+                var run = result.run
+                run.review = self.runs[result.index].review
+                self.runs[result.index] = run
             }
             isRunning = false
             status = "Redid background removal for \(runs.filter { $0.imageFile != nil }.count) images."

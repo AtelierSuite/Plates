@@ -13,7 +13,7 @@ struct PlatesKitchenApp: App {
                 if selectedEval == 0 {
                     KitchenView().environmentObject(runner)
                 } else if selectedEval == 1 {
-                    SVGKitchenView(runner: svgRunner)
+                    SVGKitchenView(runner: svgRunner, recipeRunner: runner)
                 } else {
                     ImageKitchenView(runner: imageRunner)
                 }

@@ -12,11 +12,12 @@ final class SVGRunner: ObservableObject {
 
     let recipes: [SVGSampleRecipe]
     var serverPath = "/opt/homebrew/bin/llama-server"
+    /// Files chosen on the Recipes screen, by model ID. A model without one is read from `modelDirectory`.
+    var modelPaths: [String: String] = [:]
     var modelDirectory = FileManager.default.homeDirectoryForCurrentUser
         .appendingPathComponent("Library/Application Support/Plates Kitchen/Models")
     private let outputURL: URL
-    private var port = 0
-    private var process: Process?
+    private let server = LlamaServer(logPrefix: "plates-kitchen-svg-llama")
     private var task: Task<Void, Never>?
     private let scenePlanner = AppleScenePlanner()
 
@@ -33,6 +34,14 @@ final class SVGRunner: ObservableObject {
 
     var assets: [SVGSampleAsset] { recipes.flatMap(\.assets) }
     var appleSceneAvailable: Bool { scenePlanner.isAvailable }
+
+    func modelPath(for candidate: Candidate) -> String {
+        modelPaths[candidate.id] ?? modelDirectory.appendingPathComponent(candidate.fileName).path
+    }
+
+    func nextSceneRepetition(for asset: SVGSampleAsset) -> Int {
+        (runs.filter { $0.modelID == "apple-scene" && $0.assetID == asset.id }.map(\.repetition).max() ?? 0) + 1
+    }
 
     func startScenePlan() {
         guard !isRunning else { return }
@@ -76,7 +85,7 @@ final class SVGRunner: ObservableObject {
             if svgChecks.isEmpty { svg = rendered }
         } catch { errorText = error.localizedDescription }
         return SVGRun(id: UUID(), modelID: "apple-scene", assetID: asset.id, recipeID: asset.recipeID,
-                      kind: asset.kind, repetition: 1, startedAt: start,
+                      kind: asset.kind, repetition: nextSceneRepetition(for: asset), startedAt: start,
                       durationSeconds: Date.now.timeIntervalSince(start), rawText: raw,
                       svg: svg, formatWarning: nil, checks: checks, error: errorText,
                       review: SVGReview())
@@ -95,7 +104,7 @@ final class SVGRunner: ObservableObject {
         }
         let candidates = Candidate.all.filter { selectedModels.contains($0.id) }
         guard !candidates.isEmpty else { status = "Select at least one model."; return }
-        guard candidates.allSatisfy({ FileManager.default.fileExists(atPath: modelDirectory.appendingPathComponent($0.fileName).path) }) else {
+        guard candidates.allSatisfy({ FileManager.default.fileExists(atPath: modelPath(for: $0)) }) else {
             status = "Download or select GGUF files for the selected models."
             return
         }
@@ -107,7 +116,8 @@ final class SVGRunner: ObservableObject {
             for candidate in candidates {
                 if Task.isCancelled { break }
                 do {
-                    try await launch(candidate)
+                    status = "Loading \(candidate.name)..."
+                    try await server.launch(executable: serverPath, model: modelPath(for: candidate), concurrency: concurrency)
                     let selectedAssets = assets.filter { assetFilter.isEmpty || assetFilter.contains($0.id) }
                     let jobs = selectedAssets.flatMap { asset in
                         (1...max(1, min(repetitions, 10))).map { SVGJob(asset: asset, repetition: $0) }
@@ -124,7 +134,7 @@ final class SVGRunner: ObservableObject {
                                        repetition: 0, startedAt: .now, durationSeconds: 0, rawText: "", svg: nil,
                                        formatWarning: nil, checks: [], error: error.localizedDescription, review: SVGReview()))
                 }
-                stopServer()
+                server.stop()
             }
             isRunning = false
             status = Task.isCancelled ? "Stopped. Completed SVG results are saved." : "Finished \(runs.count) SVG trials. Review the drawings."
@@ -132,47 +142,14 @@ final class SVGRunner: ObservableObject {
         }
     }
 
-    func stop() { task?.cancel(); stopServer() }
-
-    private func launch(_ candidate: Candidate) async throws {
-        stopServer()
-        port = try LocalServerPort.available()
-        let process = Process()
-        process.executableURL = URL(fileURLWithPath: serverPath)
-        process.arguments = ["-m", modelDirectory.appendingPathComponent(candidate.fileName).path,
-                             "--host", "127.0.0.1", "--port", String(port),
-                             "-c", String(4096 * max(1, min(concurrency, 4))),
-                             "--parallel", String(max(1, min(concurrency, 4))), "-ngl", "99"]
-        let log = FileManager.default.temporaryDirectory.appendingPathComponent("plates-kitchen-svg-llama-\(UUID().uuidString).log")
-        FileManager.default.createFile(atPath: log.path, contents: nil)
-        let handle = try FileHandle(forWritingTo: log)
-        process.standardOutput = handle
-        process.standardError = handle
-        try process.run()
-        self.process = process
-        status = "Loading \(candidate.name)..."
-        let health = URL(string: "http://127.0.0.1:\(port)/health")!
-        for _ in 0..<120 {
-            try Task.checkCancellation()
-            if !process.isRunning { throw SVGRunnerError.serverStopped(log.path) }
-            if let (_, response) = try? await URLSession.shared.data(from: health),
-               (response as? HTTPURLResponse)?.statusCode == 200 { return }
-            try await Task.sleep(for: .seconds(1))
-        }
-        throw SVGRunnerError.startupTimeout(log.path)
-    }
-
-    private func stopServer() {
-        if let process, process.isRunning { process.terminate(); process.waitUntilExit() }
-        process = nil
-    }
+    func stop() { task?.cancel(); server.stop() }
 
     private func generate(_ candidate: Candidate, asset: SVGSampleAsset, repetition: Int) async -> SVGRun {
         let start = Date.now
         var raw = ""
         var errorText: String?
         do {
-            var request = URLRequest(url: URL(string: "http://127.0.0.1:\(port)/v1/chat/completions")!)
+            var request = URLRequest(url: URL(string: "http://127.0.0.1:\(server.port)/v1/chat/completions")!)
             request.httpMethod = "POST"
             request.timeoutInterval = 180
             request.setValue("application/json", forHTTPHeaderField: "Content-Type")
@@ -188,7 +165,7 @@ final class SVGRunner: ObservableObject {
             guard (response as? HTTPURLResponse)?.statusCode == 200 else {
                 throw SVGRunnerError.http(String(data: data, encoding: .utf8) ?? "Unknown response")
             }
-            raw = try JSONDecoder().decode(SVGCompletion.self, from: data).choices.first?.message.content ?? ""
+            raw = try JSONDecoder().decode(ChatCompletion.self, from: data).choices.first?.message.content ?? ""
             if raw.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty { throw SVGRunnerError.empty }
         } catch { errorText = error.localizedDescription }
         let extracted = SVGChecks.extract(raw)
@@ -276,18 +253,10 @@ enum SVGPrompt {
     }
 }
 
-private struct SVGCompletion: Decodable {
-    struct Choice: Decodable { let message: Message }
-    struct Message: Decodable { let content: String? }
-    let choices: [Choice]
-}
-
 private enum SVGRunnerError: LocalizedError {
-    case serverStopped(String), startupTimeout(String), http(String), empty
+    case http(String), empty
     var errorDescription: String? {
         switch self {
-        case .serverStopped(let log): "llama-server stopped. See \(log)"
-        case .startupTimeout(let log): "Model did not load within two minutes. See \(log)"
         case .http(let response): "SVG request failed: \(response)"
         case .empty: "The model returned an empty SVG"
         }
