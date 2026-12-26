@@ -46,11 +46,6 @@ def whole(entry, most):
     return {**entry, "most": most}
 
 
-GREEN, GREEN_L, GREEN_D = "#7fb069", "#a8cf8e", "#4f8a3a"
-DARK_LEAF, DARK_LEAF_L = "#3f6b3a", "#5f8f45"
-CREAM = "#f4f1e8"
-RED, RED_L = "#d94f45", "#e8695f"
-
 V = {}
 
 # Vegetables --------------------------------------------------------------------------------
@@ -88,7 +83,7 @@ V["ginger"] = {"julienne": garnish(julienne("#e9c88a", "#f3dca8"), 10, 6), "grat
 V["green-beans"] = {"cut": p(spear("#5f9a45", "#4f8a3a"), 12, 7)}
 V["jalapeno"] = {"rings": p(ring("#4f8a3a", "#e8efcf", 2.6), 11, 6)}
 V["kabocha"] = {"wedges": p(squash_wedge("#3f6b3a", "#f0a646"), 16, 4), "cubes": p(cube("#f0a646", "#f7c27a", "#3f6b3a"), 12, 5)}
-V["kale"] = {"torn": p(curly_leaf("#3a6a35", "#a8cf8e"), 14, 5), "bed": fl(kale_bed, PLATES + BOWLS)}
+V["kale"] = {"torn": p(curly_leaf("#3a6a35", "#a8cf8e"), 14, 5), "bed": fl(lambda r: bed(r, ["#2f5f2e", "#3a6a35", "#447540"], "#a8cf8e", leaf=curly_leaf), PLATES + BOWLS)}
 V["kimchi"] = {"pieces": p('<path d="M2.5 7.4c3.2-1.4 6.6-2.4 10.2-2.8.8 2.4 1.4 5 1.6 7.6-3.2.6-6.6 1.4-9.8 2.6-1-2.4-1.8-4.8-2-7.4Z" fill="#f4ae76"/><path d="M1.8 7.8C1.6 5.6 3 4.6 4.4 5.4 4.8 3.4 6.8 3 7.8 4.2 8.6 2.4 11 2.4 11.6 3.8c1.4-.6 2.6.6 2 2.2-3.8.2-7.8 1.2-11.8 1.8Z" fill="#d9412c"/><path d="M5.2 13.4c-.6-1.8-1-3.6-1.2-5.2M8.6 12.4c-.4-1.8-.6-3.6-.6-5.4M11.8 11.6c-.2-1.8-.2-3.6-.4-5.4" stroke="#d9603a" stroke-width="0.8" fill="none" stroke-linecap="round"/>', 15, 5)}
 V["king-oyster"] = {"slices": p(king_oyster_slice("#b98250", "#f2e8cf"), 15, 4), "coins": p(coin("#d9b98a", "#f2e8cf"), 12, 5)}
 V["komatsuna"] = {"chopped": p(torn_leaf("#4f8a3a", "#7fb069"), 13, 5)}

@@ -215,14 +215,6 @@ def floret(m, l, stem=None):
     return s
 
 
-def dot(m, r=2.2):
-    return f'<circle cx="8" cy="8" r="{r}" fill="{m}"/>'
-
-
-def seed(m):
-    return f'<ellipse cx="8" cy="8" rx="3.4" ry="2" fill="{m}"/>'
-
-
 def dust(m, l=None):
     s = "".join(f'<circle cx="{x}" cy="{y}" r="1.7" fill="{m}"/>' for x, y in ((4, 4.5), (10, 3.5), (12.5, 9), (6.5, 9.5), (9.5, 13), (3.5, 12.5)))
     if l:
@@ -272,8 +264,8 @@ def small_round(m, l):
     return f'<circle cx="8" cy="8" r="4.2" fill="{m}"/><circle cx="6.8" cy="6.8" r="1.3" fill="{l}"/>'
 
 
-def cluster(m, l, r=2.1, n=7):
-    pts = [(8, 8), (8, 3.8), (11.7, 6), (11.7, 10), (8, 12.2), (4.3, 10), (4.3, 6)][:n]
+def cluster(m, l, r=2.1):
+    pts = [(8, 8), (8, 3.8), (11.7, 6), (11.7, 10), (8, 12.2), (4.3, 10), (4.3, 6)]
     return "".join(f'<circle cx="{x}" cy="{y}" r="{r}" fill="{m}"/><circle cx="{f(x - 0.6)}" cy="{f(y - 0.6)}" r="{f(r * 0.35)}" fill="{l}"/>' for x, y in pts)
 
 
@@ -292,11 +284,8 @@ def spear(m, tip, l=None):
     return s
 
 
-def stick(m, l, end=None):
-    s = f'<rect x="1" y="6" width="14" height="4" rx="2" fill="{m}"/><path d="M3 7.3h9" stroke="{l}" stroke-width="1" stroke-linecap="round"/>'
-    if end:
-        s += f'<circle cx="2.5" cy="8" r="1.4" fill="{end}"/>'
-    return s
+def stick(m, l):
+    return f'<rect x="1" y="6" width="14" height="4" rx="2" fill="{m}"/><path d="M3 7.3h9" stroke="{l}" stroke-width="1" stroke-linecap="round"/>'
 
 
 def drizzle(m, width=2.2):
@@ -878,10 +867,9 @@ def star_anise(m, s):
     return out + f'<circle cx="8" cy="8" r="1.3" fill="{m}"/>'
 
 
-def narrow_sprig(m, stem=None):
+def narrow_sprig(m):
     """A short stem with long, narrow leaves, as tarragon is picked."""
-    st = stem or m
-    s = f'<path d="M3 13 12 4" stroke="{st}" stroke-width="0.8" stroke-linecap="round"/>'
+    s = f'<path d="M3 13 12 4" stroke="{m}" stroke-width="0.8" stroke-linecap="round"/>'
     for x, y, a in ((5, 11, -95), (7, 9, 5), (9, 7, -95), (10.6, 5.4, 5), (12, 4, -45)):
         s += f'<path d="M{x} {y}q2.8-1.4 5.6 0-2.8 1.4-5.6 0Z" fill="{m}" transform="rotate({a} {x} {y})"/>'
     return s
@@ -929,13 +917,12 @@ def strip_heap(m, l):
 # Fills -------------------------------------------------------------------------------------
 
 
-def grains_in(rng, base, grain, count=70, length=2.4, width=1.3, shape="mound", sheen=True):
+def grains_in(rng, base, grain, count=70, length=2.4, width=1.3, shape="mound"):
     if shape == "mound":
         s = f'<path d="{blob_path(rng, C, C, R * 0.97, 0.06)}" fill="{base}"/>'
     else:
         s = f'<circle cx="{C}" cy="{C}" r="{R}" fill="{base}"/>'
-    if sheen:
-        s += f'<path d="{blob_path(rng, C - 6, C - 7, 15, 0.1)}" fill="#ffffff" opacity="0.28"/>'
+    s += f'<path d="{blob_path(rng, C - 6, C - 7, 15, 0.1)}" fill="#ffffff" opacity="0.28"/>'
     for x, y in scatter_in_circle(rng, C, C, R * 0.88, count):
         rot = rng.uniform(0, 180)
         s += f'<ellipse cx="{f(x)}" cy="{f(y)}" rx="{length}" ry="{width}" transform="rotate({f(rot)} {f(x)} {f(y)})" fill="{grain}"/>'
@@ -961,14 +948,14 @@ def soup(rng, base, sheen, dots=None):
     return s
 
 
-def noodles(rng, m, l, shade, width=2.4, count=26, broth=None, full=False, dots=None):
+def noodles(rng, m, l, shade, width=2.4, count=26, broth=None, dots=None):
     s = ""
     if broth:
         s += f'<circle cx="{C}" cy="{C}" r="{R}" fill="{broth}"/>'
         r_nest = R * 0.72
     else:
         r_nest = R
-    s += f'<circle cx="{C}" cy="{C}" r="{f(r_nest)}" fill="{shade}"/>' if (full or not broth) else ""
+    s += f'<circle cx="{C}" cy="{C}" r="{f(r_nest)}" fill="{shade}"/>' if not broth else ""
     for i in range(count):
         rr = r_nest * rng.uniform(0.2, 0.95)
         a0 = rng.uniform(0, math.tau)
@@ -984,17 +971,17 @@ def noodles(rng, m, l, shade, width=2.4, count=26, broth=None, full=False, dots=
     return s
 
 
-def tiled(rng, piece_svg, size, count, base=None, shadow=None):
+def tiled(rng, piece_svg, size, count, base=None):
     s = f'<path d="{blob_path(rng, C, C, R * 0.96, 0.06)}" fill="{base}"/>' if base else ""
     for x, y in scatter_in_circle(rng, C, C, R * 0.8, count, size * 0.55):
         s += place(piece_svg, x, y, size, rng.uniform(0, 360))
     return s
 
 
-def bed(rng, colors, vein, count=16):
+def bed(rng, colors, vein, count=16, leaf=torn_leaf):
     s = f'<path d="{blob_path(rng, C, C, R * 0.95, 0.1)}" fill="{colors[0]}"/>'
     for i, (x, y) in enumerate(scatter_in_circle(rng, C, C, R * 0.72, count)):
-        s += place(torn_leaf(colors[i % len(colors)], vein), x, y, 18, rng.uniform(0, 360))
+        s += place(leaf(colors[i % len(colors)], vein), x, y, 18, rng.uniform(0, 360))
     return s
 
 
@@ -1008,9 +995,9 @@ def shredded_bed(rng, colors):
     return s
 
 
-def slice_of_bread(crumb, crust, count=1, extra="", rot=0):
+def slice_of_bread(crumb, crust, count=1, extra=""):
     s = ""
-    offsets = [(0, 0, rot)] if count == 1 else [(-6, -5, -10), (7, 6, 12)]
+    offsets = [(0, 0, 0)] if count == 1 else [(-6, -5, -10), (7, 6, 12)]
     sc = 1.05 if count == 1 else 0.86
     for dx, dy, r in offsets:
         s += (
@@ -1055,18 +1042,10 @@ def melted(rng, m, l, brown):
     return s + f'<path d="{blob_path(rng, C - 7, C - 6, 6, 0.3, 7)}" fill="{l}"/>'
 
 
-def covering_slices(rng, piece_svg, size, n=5):
+def covering_slices(rng, piece_svg, size):
     s = ""
-    for (dx, dy, rot) in [(-10, -11, -20), (9, -10, 15), (-12, 6, 10), (10, 8, -15), (0, -1, 5)][:n]:
+    for (dx, dy, rot) in [(-10, -11, -20), (9, -10, 15), (-12, 6, 10), (10, 8, -15), (0, -1, 5)]:
         s += place(piece_svg, C + dx, C + dy, size, rot)
-    return s
-
-
-def kale_bed(rng):
-    colors = ["#2f5f2e", "#3a6a35", "#447540"]
-    s = f'<path d="{blob_path(rng, C, C, R * 0.95, 0.1)}" fill="{colors[0]}"/>'
-    for i, (x, y) in enumerate(scatter_in_circle(rng, C, C, R * 0.72, 16)):
-        s += place(curly_leaf(colors[i % len(colors)], "#a8cf8e"), x, y, 18, rng.uniform(0, 360))
     return s
 
 
