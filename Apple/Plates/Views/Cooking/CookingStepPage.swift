@@ -15,6 +15,8 @@ struct CookingStepPage: View {
     /// Goes up each time the cook tries to move on while this step's timer runs.
     let shakes: Int
     let startTimer: (Duration) -> Void
+    /// Told when the cook starts and stops scrolling a step too long for the screen.
+    let detailsScrolled: (Bool) -> Void
 
     @ScaledMetric(relativeTo: .largeTitle) private var titleSize: CGFloat = 46
     @State private var tapped: TileInfo?
@@ -30,19 +32,16 @@ struct CookingStepPage: View {
                 .lineLimit(4)
                 .minimumScaleFactor(0.5)
 
-            if let icons = step.icons, !icons.isEmpty {
-                LazyVGrid(columns: [GridItem(.adaptive(minimum: 68), spacing: 12, alignment: .top)], spacing: 12) {
-                    ForEach(icons, id: \.self) { icon in
-                        iconTile(icon)
-                    }
-                }
-            }
-
-            // Long steps come down a size or two rather than running off the page.
+            // Long steps come down a size or two, then scroll, rather than running off the page.
             ViewThatFits(in: .vertical) {
-                points(.title2)
-                points(.title3)
-                points(.body)
+                details(.title2)
+                details(.title3)
+                details(.body)
+                ScrollView { details(.body, iconsInOneRow: true) }
+                    // The pager's snapping, and its hold while a timer runs, would reach in here.
+                    .scrollTargetBehavior(FreeScrolling())
+                    .environment(\.isScrollEnabled, true)
+                    .onScrollPhaseChange { _, phase in detailsScrolled(phase.isScrolling) }
             }
 
             Spacer(minLength: 0)
@@ -89,6 +88,30 @@ struct CookingStepPage: View {
         .accessibilityLabel(Text(verbatim: [item?.name, item?.detail].compactMap { $0 }.joined(separator: ", ")))
     }
 
+    private func details(_ font: Font, iconsInOneRow: Bool = false) -> some View {
+        VStack(alignment: .leading, spacing: 24) {
+            if let icons = step.icons, !icons.isEmpty {
+                let tiles = ForEach(icons, id: \.self) { icon in
+                    iconTile(icon)
+                }
+                if iconsInOneRow {
+                    ScrollView(.horizontal) {
+                        HStack(alignment: .top, spacing: 12) {
+                            tiles.frame(width: 76)
+                        }
+                    }
+                    .scrollIndicators(.hidden)
+                } else {
+                    LazyVGrid(columns: [GridItem(.adaptive(minimum: 68), spacing: 12, alignment: .top)], spacing: 12) {
+                        tiles
+                    }
+                }
+            }
+            points(font)
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+    }
+
     private func points(_ font: Font) -> some View {
         VStack(alignment: .leading, spacing: 14) {
             ForEach(step.points, id: \.self) { point in
@@ -101,22 +124,38 @@ struct CookingStepPage: View {
 
     private var timers: some View {
         VStack(spacing: 10) {
-            ForEach(step.durations, id: \.self) { duration in
-                if duration == runningDuration, timer.isSet {
-                    CookingTimerBar(timer: timer)
-                        .shaking(shakes)
-                        .transition(.opacity.combined(with: .scale(scale: 0.95)))
-                } else {
-                    timerButton(duration)
-                        .transition(.opacity.combined(with: .scale(scale: 0.95)))
+            ForEach(timerRows, id: \.self) { row in
+                HStack(spacing: 10) {
+                    ForEach(row, id: \.self) { duration in
+                        if duration == runningDuration, timer.isSet {
+                            CookingTimerBar(timer: timer)
+                                .shaking(shakes)
+                        } else {
+                            timerButton(duration, showsIcon: row.count < 4)
+                        }
+                    }
                 }
+                .transition(.opacity.combined(with: .scale(scale: 0.95)))
             }
         }
         .animation(.default, value: runningDuration)
         .animation(.default, value: timer.isSet)
     }
 
-    private func timerButton(_ duration: Duration) -> some View {
+    private var hasManyTimers: Bool { step.durations.count > 2 }
+
+    /// One or two timers take a line each. More sit three to a line, or four above a running one.
+    private var timerRows: [[Duration]] {
+        let durations = step.durations
+        guard hasManyTimers else { return durations.map { [$0] } }
+        let running = durations.filter { $0 == runningDuration && timer.isSet }
+        let waiting = durations.filter { !running.contains($0) }
+        let width = running.isEmpty ? 3 : 4
+        let rows = stride(from: 0, to: waiting.count, by: width).map { Array(waiting[$0..<min($0 + width, waiting.count)]) }
+        return running.isEmpty ? rows : rows + [running]
+    }
+
+    private func timerButton(_ duration: Duration, showsIcon: Bool) -> some View {
         let text = duration.formatted(.units(allowed: [.hours, .minutes, .seconds], width: .abbreviated))
         return Button {
             startTimer(duration)
@@ -124,19 +163,26 @@ struct CookingStepPage: View {
             Label {
                 Text(verbatim: text)
                     .monospacedDigit()
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.6)
             } icon: {
-                Image(systemName: "timer")
+                if showsIcon { Image(systemName: "timer") }
             }
-            .font(.title.weight(.bold))
+            .font((hasManyTimers ? Font.title3 : .title).weight(.bold))
+            .padding(.horizontal, 8)
             // Drawn the way the bar is drawn, so the bar takes its place without a change in size.
             .frame(maxWidth: .infinity)
-            .frame(height: CookingTimerBar.height)
+            .frame(height: hasManyTimers ? 52 : CookingTimerBar.height)
             .contentShape(.capsule)
             .glassEffect(.regular.interactive(), in: .capsule)
         }
         .buttonStyle(.plain)
         .accessibilityLabel(Text(String(format: String(localized: "Recipe.Cook.Timer.Start"), text)))
     }
+}
+
+private struct FreeScrolling: ScrollTargetBehavior {
+    func updateTarget(_ target: inout ScrollTarget, context: TargetContext) {}
 }
 
 private extension View {
