@@ -46,13 +46,12 @@ final class SubjectCutoutTests: XCTestCase {
     func testProcessCentersOffCenterSubject() async throws {
         let offCenter = image(background: CGColor(gray: 1, alpha: 1), subject: CGColor(srgbRed: 0.8, green: 0.2, blue: 0.1, alpha: 1),
                               rect: CGRect(x: 10, y: 10, width: 60, height: 60))
-        let result = try await XCTUnwrapAsync(await SubjectCutout.process(offCenter, canvas: 100))
+        let processed = try await SubjectCutout.process(offCenter, canvas: 100)
+        let result = try XCTUnwrap(processed)
         XCTAssertGreaterThan(result.centerOffset, 0.5)
         let centered = try XCTUnwrap(CGImageSourceCreateImageAtIndex(CGImageSourceCreateWithData(result.png as CFData, nil)!, 0, nil))
         let pixels = try XCTUnwrap(RGBAPixels(centered))
         XCTAssertEqual(pixels.width, 100)
         XCTAssertGreaterThan(pixels.data[(50 * 100 + 50) * 4], 150)
     }
-
-    private func XCTUnwrapAsync<T>(_ value: T?) async throws -> T { try XCTUnwrap(value) }
 }

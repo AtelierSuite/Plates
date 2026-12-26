@@ -1,6 +1,5 @@
 import CulinaryIntelligence
 import SwiftUI
-import UIKit
 
 struct PaperNoteRow: View {
     let note: Troubleshooting

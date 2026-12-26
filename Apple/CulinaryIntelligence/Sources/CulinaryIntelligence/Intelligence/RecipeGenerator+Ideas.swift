@@ -68,8 +68,7 @@ extension RecipeGenerator {
     /// Works out whether a request is written as asked or offered as ideas first. A named dish
     /// the cook's kitchen can make is written straight away. Goals, an open request, or a dish
     /// the kitchen cannot make get five ideas from Gemma, put into the reader's language.
-    public func plan(_ asked: GenerationRequest) async -> RecipePlan? {
-        let request = asked.asAsked
+    public func plan(_ request: GenerationRequest) async -> RecipePlan? {
         state = .planning
         passes.beginBackgroundRun(named: "Recipe planning")
         defer { passes.endBackgroundRun() }
@@ -82,6 +81,9 @@ extension RecipeGenerator {
             let ideas = try await ideas(for: request, kind: kind)
             state = .idle
             return .ideas(ideas, requestID: UUID().uuidString)
+        } catch where error is CancellationError || Task.isCancelled {
+            state = .idle
+            return nil
         } catch {
             state = .failed(error.localizedDescription)
             return nil
@@ -90,9 +92,8 @@ extension RecipeGenerator {
 
     /// Asks Clef to pick one of the ideas for the cook. It reads Gemma's English for them, the
     /// cook's own words for the request, and what they picked in the catalog.
-    public func decide(_ asked: GenerationRequest, ideas: [RecipeIdea], requestID: String) async throws -> CloudPick {
-        let request = asked.asAsked
-        return try await cloud.decide(
+    public func decide(_ request: GenerationRequest, ideas: [RecipeIdea], requestID: String) async throws -> CloudPick {
+        try await cloud.decide(
             requestID: requestID,
             request: request.trimmedDescription.isEmpty ? Self.english("Generate.Prompt.Ask.Any") : request.trimmedDescription,
             ingredients: request.ingredientNames,

@@ -131,7 +131,8 @@ nonisolated enum Amounts {
         return found.max()
     }
 
-    private static func number(_ text: String) -> Double? {
+    /// A figure as written: "2", "1.5", "1/2", or "1 1/2".
+    static func number(_ text: String) -> Double? {
         text.split(separator: " ").reduce(0.0 as Double?) { total, part in
             guard let total else { return nil }
             let fraction = part.split(separator: "/")

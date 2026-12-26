@@ -20,6 +20,9 @@ struct CookingView: View {
     /// Counts the times the cook tried to move on while the step's timer ran, to shake it each time.
     @State private var shakes = 0
     @State private var hasShaken = false
+    @State private var isScrollingDetails = false
+    /// Set when a drag scrolled a long step's text, so it neither shakes the timer nor goes back.
+    @State private var isDragIgnored = false
     @State private var isShowingTroubleshooting = false
     @State private var router = IntentRouter.shared
 
@@ -40,7 +43,8 @@ struct CookingView: View {
                             startTimer: { duration in
                                 timerSource = TimerSource(step: index, duration: duration)
                                 timer.start(duration)
-                            }
+                            },
+                            detailsScrolled: { isScrollingDetails = $0 }
                         )
                         .page(insets: insets, background: .step(step.title))
                         .overlay(alignment: .bottom) {
@@ -88,6 +92,11 @@ struct CookingView: View {
             rings += 1
             AudioServicesPlayAlertSound(SystemSoundID(1005))
         }
+        // The view's own alarm stops with the app, so a notification rings once it is off screen.
+        .task(id: timer.endDate) {
+            CookingTimerAlert.cancel()
+            if let end = timer.endDate { await CookingTimerAlert.schedule(at: end, for: recipe.title) }
+        }
         .sensoryFeedback(.warning, trigger: rings)
         .sensoryFeedback(.error, trigger: shakes)
         .onAppear {
@@ -96,6 +105,7 @@ struct CookingView: View {
         }
         .onDisappear {
             UIApplication.shared.isIdleTimerDisabled = false
+            CookingTimerAlert.cancel()
             router.stopCooking(recipe.id)
             router.cover("cooking", isShown: false)
         }
@@ -131,13 +141,16 @@ struct CookingView: View {
     private var holdGesture: some Gesture {
         DragGesture(minimumDistance: 24)
             .onChanged { value in
-                guard !hasShaken, value.translation.height < -24 else { return }
+                if isScrollingDetails { isDragIgnored = true }
+                guard !isDragIgnored, !hasShaken, value.translation.height < -24 else { return }
                 hasShaken = true
                 shakes += 1
             }
             .onEnded { value in
+                let isIgnored = isDragIgnored
                 hasShaken = false
-                if value.translation.height > 60, currentPage > 0 {
+                isDragIgnored = false
+                if !isIgnored, value.translation.height > 60, currentPage > 0 {
                     withAnimation { page = currentPage - 1 }
                 }
             }

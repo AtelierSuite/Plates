@@ -30,7 +30,6 @@ struct AgentThreadView: View {
                 LazyVStack(alignment: .leading, spacing: 12) {
                     ForEach(items) { item in
                         row(for: item)
-                            .id(item.id)
                     }
 
                     if isBusy, !hasRunningTool {
@@ -43,7 +42,6 @@ struct AgentThreadView: View {
                         .padding(.horizontal, 12)
                         .padding(.vertical, 10)
                         .cardBackground()
-                        .id("working")
                     }
 
                     Color.clear
@@ -227,13 +225,7 @@ struct AgentThreadView: View {
     }
 
     private func recipeCard(_ recipe: Recipe) -> some View {
-        let ingredientCount = [
-            recipe.ingredients.supermarket,
-            recipe.ingredients.general,
-            recipe.ingredients.optional,
-        ].compactMap { $0 }.reduce(0) { $0 + $1.count }
-
-        return Button {
+        Button {
             onOpenRecipe(recipe)
         } label: {
             HStack(spacing: 12) {
@@ -258,7 +250,7 @@ struct AgentThreadView: View {
 
                     Text(String(
                         format: String(localized: "Generate.Thread.RecipeCounts"),
-                        ingredientCount,
+                        recipe.allIngredients.count,
                         recipe.steps.count
                     ))
                     .font(.caption)

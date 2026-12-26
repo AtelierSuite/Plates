@@ -59,8 +59,6 @@ struct SVGReview: Codable, Sendable {
     var readableAtSmallSize = false
     var consistentStyle = false
     var notes = ""
-
-    var passes: Bool { reviewed && subjectMatches && actionMatches && readableAtSmallSize && consistentStyle }
 }
 
 struct SVGRun: Identifiable, Codable, Sendable {

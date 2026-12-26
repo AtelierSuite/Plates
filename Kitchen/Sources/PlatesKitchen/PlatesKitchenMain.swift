@@ -55,15 +55,7 @@ enum PlatesKitchenMain {
         }
 
         print("Saving results to \(output.path)")
-        var previousStatus = ""
-        while runner.isRunning {
-            if runner.status != previousStatus {
-                print(runner.status)
-                fflush(stdout)
-                previousStatus = runner.status
-            }
-            try? await Task.sleep(for: .seconds(1))
-        }
+        await printStatus({ runner.status }, while: { runner.isRunning })
         print(runner.status)
         let failures = runner.runs.filter { $0.error != nil || $0.structuringError != nil }
         print("Completed \(runner.runs.count) runs; \(runner.runs.filter { $0.recipe != nil }.count) structured; \(failures.count) generation or structuring errors.")
@@ -82,15 +74,7 @@ enum PlatesKitchenMain {
         runner.startScenePlan()
         guard runner.isRunning else { print("Could not start: \(runner.status)"); exit(1) }
         print("Saving scene results to \(output.path)")
-        var previousStatus = ""
-        while runner.isRunning {
-            if runner.status != previousStatus {
-                print(runner.status)
-                fflush(stdout)
-                previousStatus = runner.status
-            }
-            try? await Task.sleep(for: .seconds(1))
-        }
+        await printStatus({ runner.status }, while: { runner.isRunning })
         let sceneRuns = runner.runs.filter { $0.modelID == "apple-scene" }
         print("Completed \(sceneRuns.count) scene plans; \(sceneRuns.filter { $0.svg != nil }.count) rendered; \(sceneRuns.filter { !$0.checks.isEmpty }.count) semantic or SVG flags.")
         exit(sceneRuns.contains { $0.error != nil || $0.svg == nil } ? 2 : 0)
@@ -120,15 +104,7 @@ enum PlatesKitchenMain {
         runner.start()
         guard runner.isRunning else { print("Could not start: \(runner.status)"); exit(1) }
         print("Saving SVG results to \(output.path)")
-        var previousStatus = ""
-        while runner.isRunning {
-            if runner.status != previousStatus {
-                print(runner.status)
-                fflush(stdout)
-                previousStatus = runner.status
-            }
-            try? await Task.sleep(for: .seconds(1))
-        }
+        await printStatus({ runner.status }, while: { runner.isRunning })
         let failures = runner.runs.filter { $0.error != nil || !$0.checks.isEmpty }
         print("Completed \(runner.runs.count) SVG trials; \(runner.runs.filter { $0.svg != nil }.count) passed static checks; \(failures.count) failed.")
         exit(failures.isEmpty ? 0 : 2)
@@ -183,15 +159,7 @@ enum PlatesKitchenMain {
         }
         guard runner.isRunning else { print("Could not start: \(runner.status)"); exit(1) }
         print("Saving image results to \(output.path)")
-        var previousStatus = ""
-        while runner.isRunning {
-            if runner.status != previousStatus {
-                print(runner.status)
-                fflush(stdout)
-                previousStatus = runner.status
-            }
-            try? await Task.sleep(for: .seconds(1))
-        }
+        await printStatus({ runner.status }, while: { runner.isRunning })
         let sheet = output.deletingPathExtension().appendingPathExtension("png")
         let cutoutSheet = output.deletingPathExtension().appendingPathExtension("cutout.png")
         do {
@@ -229,6 +197,18 @@ enum PlatesKitchenMain {
         } catch {
             print("Could not export Jev requests: \(error.localizedDescription)")
             exit(1)
+        }
+    }
+
+    private static func printStatus(_ status: () -> String, while isRunning: () -> Bool) async {
+        var previous = ""
+        while isRunning() {
+            if status() != previous {
+                previous = status()
+                print(previous)
+                fflush(stdout)
+            }
+            try? await Task.sleep(for: .seconds(1))
         }
     }
 

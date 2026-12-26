@@ -1405,12 +1405,10 @@ public nonisolated enum IconCatalog {
         name.split(separator: "-").map { $0.prefix(1).uppercased() + $0.dropFirst() }.joined()
     }
 
-    /// The icon path a recipe file should carry for an ingredient asset.
     public static func ingredientPath(for name: String) -> String {
         "img/ingredients/\(name).svg"
     }
 
-    /// The icon path a recipe file should carry for a tool asset.
     public static func toolPath(for name: String) -> String {
         "img/tools/\(name).svg"
     }
@@ -1477,7 +1475,6 @@ public nonisolated enum IconCatalog {
         resolve(guess, itemName: itemName, in: ingredients) ?? "salt"
     }
 
-    /// Maps a model guess back onto a tool icon that actually exists.
     public static func resolveTool(_ guess: String, itemName: String) -> String {
         resolve(guess, itemName: itemName, in: tools) ?? "pan"
     }

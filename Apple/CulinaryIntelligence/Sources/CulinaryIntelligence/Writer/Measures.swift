@@ -49,16 +49,18 @@ nonisolated enum Measures {
             // A range such as "1 to 2 cups" converts both ends.
             let pattern = figure + #"(?:\s*(?:-|to)\s*"# + figure + #")?(?:\s+of)?\s*(?:"# + conversion.pattern + #")\b"#
             text = replacing(pattern, in: text) { groups in
-                let low = number(groups[0]).map { format($0 * conversion.factor, unit: conversion.unit) }
-                let high = number(groups[1]).map { format($0 * conversion.factor, unit: conversion.unit) }
+                let low = groups[0].flatMap(Amounts.number).map { format($0 * conversion.factor, unit: conversion.unit) }
+                let high = groups[1].flatMap(Amounts.number).map { format($0 * conversion.factor, unit: conversion.unit) }
                 guard let low else { return nil }
                 return high.map { "\(low) to \($0)" } ?? low
             }
         }
-        text = replacing(#"(\d+)\s*(?:°\s*F|degrees\s+F(?:ahrenheit)?)\b"#, in: text) { groups in
-            guard let fahrenheit = number(groups[0]) else { return nil }
-            let celsius = ((fahrenheit - 32) * 5 / 9 / 5).rounded() * 5
-            return "\(Int(celsius))°C"
+        text = replacing(#"(?:(\d+)\s*°?\s*(?:-|–|to)\s*)?(\d+)\s*(?:°\s*F|degrees\s+F(?:ahrenheit)?)\b"#, in: text) { groups in
+            let celsius = groups.map { group in
+                group.flatMap(Double.init).map { Int((($0 - 32) * 5 / 9 / 5).rounded() * 5) }
+            }
+            guard let high = celsius[1] else { return nil }
+            return celsius[0].map { "\($0) to \(high)°C" } ?? "\(high)°C"
         }
         // Gemma often gives the metric beside the US measure, which now says it twice.
         text = replacing(#"(\d+(?:\.\d+)? (?:g|ml)) \(\s*(?:about\s+)?\d+(?:\.\d+)?\s*(?:g|ml|grams|milliliters)\s*\)"#, in: text) {
@@ -114,22 +116,6 @@ nonisolated enum Measures {
             "\(groups[0] ?? "")\(word)\(groups[1] ?? "")"
         }
         return text
-    }
-
-    // MARK: - Reading figures
-
-    /// A figure as written: "2", "1.5", "1/2", or "1 1/2".
-    private static func number(_ text: String?) -> Double? {
-        guard let text else { return nil }
-        let parts = text.split(separator: " ")
-        return parts.reduce(0.0 as Double?) { total, part in
-            guard let total else { return nil }
-            let fraction = part.split(separator: "/")
-            if fraction.count == 2, let top = Double(fraction[0]), let bottom = Double(fraction[1]), bottom != 0 {
-                return total + top / bottom
-            }
-            return Double(part).map { total + $0 }
-        }
     }
 
     /// Every match of a pattern replaced by what the closure makes of its groups. A match the

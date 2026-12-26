@@ -3,6 +3,7 @@ import AppKit
 
 struct SVGKitchenView: View {
     @ObservedObject var runner: SVGRunner
+    let recipeRunner: EvalRunner
     @State private var selectedAssetID: String?
     @State private var selectedRunID: UUID?
     @State private var galleryModelID = "granite4-1b"
@@ -12,7 +13,7 @@ struct SVGKitchenView: View {
     var body: some View {
         VStack(spacing: 0) {
             HStack(spacing: 10) {
-                Button("Run model SVGs") { runner.start() }.disabled(runner.isRunning)
+                Button("Run model SVGs") { start() }.disabled(runner.isRunning)
                     .buttonStyle(.borderedProminent)
                 Button("Run Apple scene plan") { runner.startScenePlan() }
                     .disabled(runner.isRunning || !runner.appleSceneAvailable)
@@ -44,25 +45,7 @@ struct SVGKitchenView: View {
             .padding(8)
             Divider()
             HSplitView {
-                List(selection: $selectedAssetID) {
-                    Label("Gallery", systemImage: "square.grid.2x2").tag("gallery")
-                    ForEach(runner.recipes) { recipe in
-                        Section(recipe.title) {
-                            ForEach(recipe.assets) { asset in
-                                HStack {
-                                    Image(systemName: asset.kind == .icon ? "fork.knife.circle" : "square.on.square")
-                                    Text(asset.kind == .icon ? "Recipe icon" : recipe.steps[asset.stepIndex!].title)
-                                    Spacer()
-                                    Text(resultCount(for: asset))
-                                        .font(.caption).foregroundStyle(.secondary)
-                                }
-                                .tag(asset.id)
-                            }
-                        }
-                    }
-                }
-                .listStyle(.sidebar)
-                .frame(width: 280)
+                AssetSidebar(recipes: runner.recipes, selection: $selectedAssetID, resultCount: resultCount)
                 Group {
                     if let asset = runner.assets.first(where: { $0.id == selectedAssetID }) {
                         assetDetail(asset)
@@ -73,6 +56,12 @@ struct SVGKitchenView: View {
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
             }
         }
+    }
+
+    private func start() {
+        if !recipeRunner.serverPath.isEmpty { runner.serverPath = recipeRunner.serverPath }
+        runner.modelPaths = recipeRunner.modelPaths
+        runner.start()
     }
 
     private func resultCount(for asset: SVGSampleAsset) -> String {
@@ -94,7 +83,7 @@ struct SVGKitchenView: View {
                     LazyVGrid(columns: [GridItem(.adaptive(minimum: 150))], spacing: 12) {
                         ForEach(recipe.assets) { asset in
                             VStack(alignment: .leading, spacing: 5) {
-                                if let run = runner.runs.first(where: { $0.assetID == asset.id && $0.modelID == galleryModelID }),
+                                if let run = runner.runs.last(where: { $0.assetID == asset.id && $0.modelID == galleryModelID }),
                                    let svg = run.svg {
                                     SVGPreview(svg: svg).frame(height: 130)
                                 } else {
@@ -154,17 +143,7 @@ struct SVGKitchenView: View {
                         Text(run.rawText).font(.system(.caption, design: .monospaced)).textSelection(.enabled)
                     }
                     Divider()
-                    Text("Human review").font(.headline)
-                    Toggle("Subject matches", isOn: $runner.runs[index].review.subjectMatches)
-                    Toggle("Action matches", isOn: $runner.runs[index].review.actionMatches)
-                    Toggle("Readable at small size", isOn: $runner.runs[index].review.readableAtSmallSize)
-                    Toggle("Style is consistent", isOn: $runner.runs[index].review.consistentStyle)
-                    TextField("Review notes", text: $runner.runs[index].review.notes, axis: .vertical)
-                        .lineLimit(3...6)
-                    Button(run.review.reviewed ? "Reviewed" : "Mark reviewed") {
-                        runner.runs[index].review.reviewed = true
-                    }
-                    .disabled(run.review.reviewed)
+                    AssetReviewForm(review: $runner.runs[index].review)
                 }
             }
             .frame(maxWidth: .infinity, alignment: .leading)

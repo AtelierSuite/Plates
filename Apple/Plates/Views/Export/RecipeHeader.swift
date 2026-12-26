@@ -1,6 +1,5 @@
 import CulinaryIntelligence
 import SwiftUI
-import UIKit
 
 /// The top of a printed recipe: the title, the facts, and the dish from above. On a page the
 /// dish sits beside the title; in a picture it is the first thing seen, centred over it.

@@ -3,9 +3,8 @@ import CulinaryIntelligence
 import SwiftUI
 
 struct RecipeDetailView: View {
-    /// Where edits are written. A recipe being looked over before it is saved has no store, so
-    /// it is shown without the way into the editor.
-    private let store: RecipeStore?
+    /// Where edits are written.
+    private let store: RecipeStore
 
     @State private var recipe: Recipe
     @State private var isEditing = false
@@ -52,7 +51,7 @@ struct RecipeDetailView: View {
     }
 
     /// A recipe started by hand opens already being edited.
-    init(recipe: Recipe, store: RecipeStore? = nil, isEditing: Bool = false) {
+    init(recipe: Recipe, store: RecipeStore, isEditing: Bool = false) {
         _recipe = State(initialValue: recipe)
         _isEditing = State(initialValue: isEditing)
         self.store = store
@@ -83,25 +82,23 @@ struct RecipeDetailView: View {
         .navigationBarTitleDisplayMode(.large)
         .animation(.default, value: isEditing)
         .toolbar {
-            if store != nil, undo != nil {
+            if undo != nil {
                 ToolbarItem(placement: .topBarTrailing) {
                     Button("Recipe.Edit.Undo", systemImage: "arrow.uturn.backward", action: undoRevision)
                         .disabled(isRevising)
                 }
             }
 
-            if store != nil {
-                ToolbarItem(placement: .topBarTrailing) {
-                    Button {
-                        isEditing.toggle()
-                    } label: {
-                        Label(
-                            isEditing ? "Shared.Done" : "Recipe.Edit.Start",
-                            systemImage: isEditing ? "checkmark" : "pencil"
-                        )
-                    }
-                    .disabled(isRevising)
+            ToolbarItem(placement: .topBarTrailing) {
+                Button {
+                    isEditing.toggle()
+                } label: {
+                    Label(
+                        isEditing ? "Shared.Done" : "Recipe.Edit.Start",
+                        systemImage: isEditing ? "checkmark" : "pencil"
+                    )
                 }
+                .disabled(isRevising)
             }
 
             if !isEditing {
@@ -138,22 +135,12 @@ struct RecipeDetailView: View {
             TroubleshootingView(entries: recipe.troubleshooting)
         }
         .fullScreenCover(isPresented: $isCooking) {
-            CookingView(recipe: recipe, markTried: store == nil ? nil : {
+            CookingView(recipe: recipe, markTried: {
                 recipe.tried = true
                 save()
             })
         }
-        .alert(
-            "Edit.Ask.Title",
-            isPresented: Binding(
-                get: { revisionError != nil },
-                set: { if !$0 { revisionError = nil } }
-            )
-        ) {
-            Button("Shared.Done", role: .cancel) {}
-        } message: {
-            Text(verbatim: revisionError ?? "")
-        }
+        .errorAlert("Edit.Ask.Title", message: $revisionError)
         // A pass can take a while, and the screen is not touched while it runs, so it is held
         // awake rather than locking part way through.
         .onChange(of: isRevising) { UIApplication.shared.isIdleTimerDisabled = isRevising }
@@ -164,14 +151,14 @@ struct RecipeDetailView: View {
         // The inventory is changed from the popover and from the main screen, so it is read
         // again whenever either could have changed it.
         .onAppear(perform: readInventory)
-        .userActivity(RecipeEntity.activityType, isActive: store != nil) { activity in
+        .userActivity(RecipeEntity.activityType) { activity in
             activity.title = recipe.title
             activity.appEntityIdentifier = EntityIdentifier(for: RecipeEntity.self, identifier: recipe.id)
         }
         .onChange(of: checking) { if checking == nil { readInventory() } }
         // Siri and the store's own passes write to the file while the page is open, so the
         // page takes what was written rather than saving over it later.
-        .onChange(of: store?.recipes) { takeStoredRecipe() }
+        .onChange(of: store.recipes) { takeStoredRecipe() }
         .onDisappear {
             if !isCooking { UIApplication.shared.isIdleTimerDisabled = false }
         }
@@ -261,12 +248,10 @@ struct RecipeDetailView: View {
                     Task {
                         defer { isRedrawing = false }
                         do {
-                            if let store {
-                                recipe = try await store.redrawDish(for: recipe)
-                            } else {
-                                recipe.dish = await Dish.asked(for: recipe, seed: UUID().uuidString)
+                            if let dish = try await store.redrawDish(for: recipe) {
+                                recipe.dish = dish
+                                save()
                             }
-                            save()
                         } catch {
                             redrawError = error.localizedDescription
                         }
@@ -293,7 +278,6 @@ struct RecipeDetailView: View {
         Grid(horizontalSpacing: 12) {
             GridRow {
                 Button {
-                    guard isEditing else { return }
                     open(.time, with: recipe.time)
                 } label: {
                     SummaryCell(label: "Recipe.Detail.Time") {
@@ -304,7 +288,6 @@ struct RecipeDetailView: View {
                 .disabled(!isEditing)
 
                 Button {
-                    guard isEditing else { return }
                     open(.serves, with: recipe.serves)
                 } label: {
                     SummaryCell(label: "Recipe.Detail.Serves") {
@@ -601,36 +584,17 @@ struct RecipeDetailView: View {
     /// entries out. An entry already in the list keeps its amount and its note.
     private func assets(in list: RecipeList) -> Binding<[String]> {
         Binding(
-            get: { recipe.items(in: list).compactMap { IconCatalog.iconName(for: $0.icon) } },
+            get: {
+                recipe.items(in: list).compactMap { IconCatalog.iconName(for: $0.icon) }
+                    .reduce(into: []) { picked, asset in
+                        if !picked.contains(asset) { picked.append(asset) }
+                    }
+            },
             set: { picks in
                 if list.isIngredients {
-                    let existing = recipe.ingredientList(in: list)
-                    recipe.setIngredients(
-                        picks.map { asset in
-                            existing.first { IconCatalog.iconName(for: $0.icon) == asset }
-                                ?? Ingredient(
-                                    item: IconCatalog.displayName(for: asset),
-                                    icon: IconCatalog.ingredientPath(for: asset),
-                                    amount: "",
-                                    note: nil
-                                )
-                        },
-                        in: list
-                    )
+                    recipe.setIngredients(recipe.ingredientList(in: list, picking: picks), in: list)
                 } else {
-                    let existing = recipe.toolList(in: list)
-                    recipe.setTools(
-                        picks.map { asset in
-                            existing.first { IconCatalog.iconName(for: $0.icon) == asset }
-                                ?? Tool(
-                                    name: IconCatalog.displayName(for: asset),
-                                    icon: IconCatalog.toolPath(for: asset),
-                                    required: list == .tools,
-                                    note: nil
-                                )
-                        },
-                        in: list
-                    )
+                    recipe.setTools(recipe.toolList(in: list, picking: picks), in: list)
                 }
                 save()
             }
@@ -760,12 +724,12 @@ struct RecipeDetailView: View {
     /// Every edit goes straight to the file, so leaving the editor is never the thing that
     /// keeps the work.
     private func save() {
-        store?.save(recipe)
+        store.save(recipe)
     }
 
     private func takeStoredRecipe() {
         guard !isRevising,
-              let stored = store?.recipes.first(where: { $0.id == recipe.id }),
+              let stored = store.recipes.first(where: { $0.id == recipe.id }),
               stored != recipe else { return }
         recipe = stored
     }

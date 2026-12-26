@@ -10,14 +10,6 @@ struct DishIcon: View {
     let recipe: Recipe
     var size: CGFloat = 72
 
-    /// The four directions and the four diagonals an outline is stamped in.
-    private static let directions: [CGSize] = [
-        CGSize(width: 1, height: 0), CGSize(width: -1, height: 0),
-        CGSize(width: 0, height: 1), CGSize(width: 0, height: -1),
-        CGSize(width: 0.7, height: 0.7), CGSize(width: -0.7, height: 0.7),
-        CGSize(width: 0.7, height: -0.7), CGSize(width: -0.7, height: -0.7),
-    ]
-
     var body: some View {
         Group {
             if let drawn = DrawnDishes.shared.image(for: recipe.id) {
@@ -69,7 +61,7 @@ struct DishIcon: View {
         if let outline = placement.outline.flatMap(Color.init(hex:)) {
             var edge = context.resolve(Image(placement.asset).renderingMode(.template))
             edge.shading = .color(outline)
-            for direction in Self.directions {
+            for direction in RecipeIcon.directions {
                 var stamped = context
                 stamped.rotate(by: .degrees(-placement.rotation))
                 stamped.translateBy(x: direction.width * 0.7 * scale, y: direction.height * 0.7 * scale)

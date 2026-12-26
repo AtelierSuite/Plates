@@ -82,13 +82,32 @@ struct EvalRun: Identifiable, Codable, Sendable {
     let startedAt: Date
     let durationSeconds: Double
     let rawText: String
-    let recipe: EvalRecipe?
-    let checks: [String]
-    let error: String?
-    let structuringError: String?
-    let structureDurationSeconds: Double?
-    let structuredByApple: Bool?
+    var recipe: EvalRecipe?
+    var checks: [String]
+    var error: String?
+    var structuringError: String?
+    var structureDurationSeconds: Double?
+    var structuredByApple: Bool?
     var review: Review
+
+    /// Returns false, changing nothing, when the pass gave no recipe and was stopped or would lose an earlier one.
+    mutating func restructure(_ result: StructuringResult, cancelled: Bool) -> Bool {
+        if result.recipe == nil, cancelled || recipe != nil { return false }
+        recipe = result.recipe
+        checks = result.checks
+        error = nil
+        structuringError = result.error
+        structureDurationSeconds = result.duration
+        structuredByApple = result.recipe != nil
+        return true
+    }
+}
+
+struct StructuringResult: Sendable {
+    var recipe: EvalRecipe?
+    var checks: [String] = []
+    var error: String?
+    var duration: Double?
 }
 
 enum RecipeChecks {

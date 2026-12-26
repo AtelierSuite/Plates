@@ -71,10 +71,14 @@ path = snapshot_download('$1', allow_patterns=['*.json', '*.txt', '*.fp16.safete
 print('Downloaded $1 to', path)"
 }
 
+find_base() {
+    local decoder
+    decoder="$(find "$models/sd21-base" -name VAEDecoder.mlmodelc -maxdepth 3 2>/dev/null | head -1)" || true
+    [[ -n "$decoder" ]] || { print "Download Stable Diffusion 2.1 base in the app first."; exit 1 }
+    base="${decoder:h}"
+}
+
 assemble() {
-    local base
-    base="$(dirname "$(find "$models/sd21-base" -name VAEDecoder.mlmodelc -maxdepth 3 | head -1)")"
-    [[ -d "$base" ]] || { print "Download Stable Diffusion 2.1 base in the app first."; exit 1 }
     rm -rf "$models/$1"
     mkdir -p "$models/$1/Resources"
     cp -R "$base/TextEncoder.mlmodelc" "$base/VAEDecoder.mlmodelc" "$base/vocab.json" "$base/merges.txt" "$models/$1/Resources/"
@@ -83,6 +87,7 @@ assemble() {
 }
 
 distilled() {
+    find_base
     local repository="nota-ai/$1"
     download "$repository"
     with_lock "$py" -m python_coreml_stable_diffusion.torch2coreml --model-version "$repository" \
@@ -92,6 +97,7 @@ distilled() {
 }
 
 sd21_4bit() {
+    find_base
     local repository="sd2-community/stable-diffusion-2-1-base"
     download "$repository"
     if [[ ! -d "$work/sd21-fp16/Stable_Diffusion_version_sd2-community_stable-diffusion-2-1-base_unet.mlpackage" ]]; then

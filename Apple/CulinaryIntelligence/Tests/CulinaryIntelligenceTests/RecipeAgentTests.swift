@@ -63,7 +63,6 @@ struct RecipeAgentTests {
             .redacted(data: "enc_xyz"),
         ])
         #expect(reply.text == "Let me check.")
-        #expect(reply.stopReason == .toolUse)
         #expect(reply.toolCalls == [AgentToolCall(id: "tu_1", name: "read_pantry", arguments: "{}")])
     }
 
@@ -93,7 +92,6 @@ struct RecipeAgentTests {
         try accumulator.consume(event: #"{"type":"response.function_call_arguments.delta","item_id":"item_1","delta":"{\"ingredients\":[\"garlic\"]}"}"#)
         try accumulator.consume(event: #"{"type":"response.output_item.done","item":{"id":"item_1","type":"function_call","call_id":"call_9","name":"lookup_icons","arguments":"{\"ingredients\":[\"garlic\"]}"}}"#)
         let reply = accumulator.reply
-        #expect(reply.stopReason == .toolUse)
         #expect(reply.toolCalls == [AgentToolCall(id: "call_9", name: "lookup_icons", arguments: #"{"ingredients":["garlic"]}"#)])
     }
 
@@ -137,22 +135,19 @@ struct RecipeAgentTests {
         let validJSON = Self.sampleRecipeJSON(title: "Egg Fried Rice")
         let revisedJSON = Self.sampleRecipeJSON(title: "Spicy Egg Fried Rice")
         let mock = MockKeyedWriter(replies: [
-            // Turn 1: inspect pantry
             AgentReply(text: "", toolCalls: [
                 AgentToolCall(id: "t1", name: "read_pantry", arguments: "{}"),
-            ], stopReason: .toolUse),
-            // Turn 2: validate candidate
+            ]),
             AgentReply(text: "", toolCalls: [
                 AgentToolCall(id: "t2", name: "validate_recipe", arguments: validJSON),
-            ], stopReason: .toolUse),
-            // Turn 3: submit recipe
+            ]),
             AgentReply(text: "", toolCalls: [
                 AgentToolCall(id: "t3", name: "submit_recipe", arguments: validJSON),
-            ], stopReason: .toolUse),
+            ]),
             // Turn 4 (revision): submit revised recipe in same session
             AgentReply(text: "", toolCalls: [
                 AgentToolCall(id: "t4", name: "submit_recipe", arguments: revisedJSON),
-            ], stopReason: .toolUse),
+            ]),
         ])
 
         let agent = RecipeAgent(writer: mock)
@@ -191,6 +186,40 @@ struct RecipeAgentTests {
         #expect(latestThread.count == 8)
     }
 
+    @Test func revisionAnsweredInProseIsNotTheOldRecipe() async throws {
+        let mock = MockKeyedWriter(replies: [
+            AgentReply(text: "", toolCalls: [
+                AgentToolCall(id: "t1", name: "submit_recipe", arguments: Self.sampleRecipeJSON(title: "Egg Fried Rice")),
+            ]),
+        ] + Array(repeating: AgentReply(text: "It is spicy already.", toolCalls: []), count: 20))
+        let agent = RecipeAgent(writer: mock)
+        _ = try await agent.start(
+            request: GenerationRequest(description: "egg fried rice"),
+            context: KitchenContext(),
+            allowIdeas: false
+        ) { _ in }
+        await #expect(throws: (any Error).self) {
+            try await agent.revise("make it spicy") { _ in }
+        }
+    }
+
+    @Test func claudeIsNotSentAnEmptyAssistantTurn() throws {
+        let data = ClaudeCloud.agentBody(
+            .write,
+            system: "System",
+            messages: [
+                .user("A"),
+                .assistant(text: "\n", toolCalls: [], thinking: [.thinking(text: "Hm", signature: "s")]),
+                .user("B"),
+            ],
+            tools: [],
+            maximumTokens: 1000
+        )
+        let body = try #require(try JSONSerialization.jsonObject(with: data) as? [String: Any])
+        let messages = try #require(body["messages"] as? [[String: Any]])
+        #expect(messages.map { $0["role"] as? String } == ["user", "user"])
+    }
+
     @Test func agentOffersIdeasAndContinuesOnSelection() async throws {
         let ideasJSON = """
         {
@@ -204,10 +233,10 @@ struct RecipeAgentTests {
         let mock = MockKeyedWriter(replies: [
             AgentReply(text: "", toolCalls: [
                 AgentToolCall(id: "i1", name: "offer_ideas", arguments: ideasJSON),
-            ], stopReason: .toolUse),
+            ]),
             AgentReply(text: "", toolCalls: [
                 AgentToolCall(id: "s1", name: "submit_recipe", arguments: recipeJSON),
-            ], stopReason: .toolUse),
+            ]),
         ])
 
         let agent = RecipeAgent(writer: mock)

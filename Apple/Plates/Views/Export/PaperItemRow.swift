@@ -1,6 +1,4 @@
-import CulinaryIntelligence
 import SwiftUI
-import UIKit
 
 struct PaperItemRow: View {
     let item: TileInfo

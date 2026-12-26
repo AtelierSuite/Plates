@@ -12,28 +12,26 @@ struct ImageCandidate: Identifiable, Hashable, Sendable {
     let approximateSizeMB: Int
     let resolution: Int
     let isXL: Bool
-    let notes: String
     var defaultStyle: ImageStyle = .cookbook
 
     static let all: [ImageCandidate] = [
         .init(id: "sd21-base", name: "Stable Diffusion 2.1 base", repository: "apple/coreml-stable-diffusion-2-1-base-palettized",
               archiveName: "coreml-stable-diffusion-2-1-base-palettized_split_einsum_v2_compiled.zip",
-              approximateSizeMB: 1140, resolution: 512, isXL: false, notes: "6-bit palettized; CreativeML Open RAIL++-M"),
+              approximateSizeMB: 1140, resolution: 512, isXL: false),
         .init(id: "sdxl-ios", name: "Stable Diffusion XL base (iOS)", repository: "apple/coreml-stable-diffusion-xl-base-ios",
               archiveName: "coreml-stable-diffusion-xl-base-ios_split_einsum_compiled.zip",
-              approximateSizeMB: 3050, resolution: 768, isXL: true, notes: "4-bit mixed palettization; CreativeML Open RAIL++-M",
+              approximateSizeMB: 3050, resolution: 768, isXL: true,
               defaultStyle: .flatColor),
         .init(id: "sd21-base-4bit", name: "Stable Diffusion 2.1 base, 4-bit", repository: "sd2-community/stable-diffusion-2-1-base",
-              archiveName: nil, approximateSizeMB: 790, resolution: 512, isXL: false, notes: "Local conversion; Apple 4.00-bit mixed palettization recipe"),
+              archiveName: nil, approximateSizeMB: 790, resolution: 512, isXL: false),
         .init(id: "bk-sdm-v2-small", name: "BK-SDM v2 Small", repository: "nota-ai/bk-sdm-v2-small",
-              archiveName: nil, approximateSizeMB: 760, resolution: 512, isXL: false, notes: "Local conversion; distilled SD 2.1 base UNet, 6-bit"),
+              archiveName: nil, approximateSizeMB: 760, resolution: 512, isXL: false),
         .init(id: "bk-sdm-v2-tiny", name: "BK-SDM v2 Tiny", repository: "nota-ai/bk-sdm-v2-tiny",
-              archiveName: nil, approximateSizeMB: 640, resolution: 512, isXL: false, notes: "Local conversion; distilled SD 2.1 base UNet, 6-bit")
+              archiveName: nil, approximateSizeMB: 640, resolution: 512, isXL: false)
     ]
 
     /// Nil for models that are converted locally with Scripts/convert-image-models.sh.
     var archiveURL: URL? { archiveName.map { URL(string: "https://huggingface.co/\(repository)/resolve/main/\($0)")! } }
-    var modelPage: URL { URL(string: "https://huggingface.co/\(repository)")! }
 }
 
 enum ImageBackground: String, Codable, CaseIterable, Identifiable, Sendable {

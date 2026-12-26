@@ -27,6 +27,7 @@ struct GenerateRecipeView: View {
     @State private var editor = RecipeAskEditor(observer: GenerationActivity.edit)
     @State private var revision = ""
     @State private var revisionError: String?
+    @State private var saveError: String?
     /// Recipe card tapped from the thread to inspect in full before saving.
     @State private var inspecting: Recipe?
     /// Active generation, planning, or revision task, cancelled if the cook taps Cancel.
@@ -73,8 +74,7 @@ struct GenerateRecipeView: View {
                 .toolbar {
                     ToolbarItem(placement: .confirmationAction) {
                         Button("Shared.Save") {
-                            store.save(recipe, isNew: true)
-                            dismiss()
+                            save(recipe)
                         }
                     }
                 }
@@ -95,8 +95,7 @@ struct GenerateRecipeView: View {
                 ToolbarItem(placement: .confirmationAction) {
                     if let draft, !isBusy {
                         Button("Shared.Save") {
-                            store.save(draft, isNew: true)
-                            dismiss()
+                            save(draft)
                         }
                     } else if !generator.thread.isEmpty, !isBusy {
                         Button("Generate.Ideas.Edit") {
@@ -117,17 +116,8 @@ struct GenerateRecipeView: View {
                 }
             }
         }
-        .alert(
-            "Edit.Ask.Title",
-            isPresented: Binding(
-                get: { revisionError != nil },
-                set: { if !$0 { revisionError = nil } }
-            )
-        ) {
-            Button("Shared.Done", role: .cancel) {}
-        } message: {
-            Text(verbatim: revisionError ?? "")
-        }
+        .errorAlert("Edit.Ask.Title", message: $revisionError)
+        .errorAlert("Recipe.Save.Error", message: $saveError)
         .interactiveDismissDisabled(isBusy)
         // A pass can take a while, and the sheet is not touched while it runs, so the screen
         // is held awake rather than locking part way through a recipe.
@@ -218,17 +208,6 @@ struct GenerateRecipeView: View {
         .padding(.bottom, 8)
     }
 
-    /// While the model works, the form goes away and the passes have the screen to themselves.
-    /// The recipe grows under them, so it scrolls rather than running off the bottom.
-    private var progress: some View {
-        ScrollView {
-            GenerationProgressView(progress: generator.progress)
-                .padding(.listRowInset)
-                .frame(maxWidth: .infinity, alignment: .leading)
-        }
-        .background(Color(uiColor: .systemGroupedBackground))
-    }
-
     private var isGenerating: Bool { generator.state == .generating }
 
     private var isPlanning: Bool { generator.state == .planning }
@@ -239,6 +218,16 @@ struct GenerateRecipeView: View {
 
     private var canGenerate: Bool {
         generator.isAvailable && !isBusy && !request.isEmpty
+    }
+
+    /// Closes the sheet once the recipe is written. A recipe that fails to save stays here, since
+    /// this is the only copy of it.
+    private func save(_ recipe: Recipe) {
+        if store.save(recipe, isNew: true) {
+            dismiss()
+        } else {
+            saveError = store.loadError ?? ""
+        }
     }
 
     // MARK: - Revision
@@ -328,6 +317,8 @@ struct GenerateRecipeView: View {
                     generator.updateThreadTool(id: editToolID, detail: message, status: .failed)
                     generator.appendThreadItem(.init(kind: .error(message)))
                     revisionError = message
+                } else {
+                    generator.updateThreadTool(id: editToolID, detail: "", status: .failed)
                 }
             }
         }
@@ -369,108 +360,24 @@ struct GenerateRecipeView: View {
     private func decide() {
         decideError = nil
         isDeciding = true
-        Task {
-            defer { isDeciding = false }
+        activeTask?.cancel()
+        activeTask = Task {
+            defer { activeTask = nil }
+            var picked: RecipeIdea?
             do {
                 let pick = try await generator.decide(request, ideas: ideas, requestID: requestID)
                 decisionsRemaining = pick.remaining
-                guard ideas.indices.contains(pick.index) else { return }
-                write(ideas[pick.index])
+                if ideas.indices.contains(pick.index) { picked = ideas[pick.index] }
             } catch CloudError.limitReached {
                 decisionsRemaining = 0
             } catch {
-                decideError = error.localizedDescription
+                if !Task.isCancelled { decideError = error.localizedDescription }
+            }
+            isDeciding = false
+            guard let picked, !Task.isCancelled else { return }
+            if let recipe = await generator.generate(request, idea: picked, context: kitchenContext) {
+                present(recipe)
             }
         }
-    }
-
-    private var planning: some View {
-        VStack(spacing: 12) {
-            ProgressView()
-            Text("Generate.Planning")
-                .foregroundStyle(.secondary)
-        }
-        .frame(maxWidth: .infinity, maxHeight: .infinity)
-        .background(Color(uiColor: .systemGroupedBackground))
-    }
-
-    private var ideaList: some View {
-        List {
-            Section {
-                ForEach(ideas) { idea in
-                    Button {
-                        write(idea)
-                    } label: {
-                        VStack(alignment: .leading, spacing: 4) {
-                            Text(verbatim: idea.title)
-                                .font(.headline)
-                            if !idea.summary.isEmpty {
-                                Text(verbatim: idea.summary)
-                                    .font(.subheadline)
-                                    .foregroundStyle(.secondary)
-                            }
-                        }
-                        .padding(.vertical, 4)
-                    }
-                    .tint(.primary)
-                    .disabled(isBusy)
-                }
-            } header: {
-                Text("Generate.Ideas.Header")
-            } footer: {
-                Text("Generate.Ideas.Footer")
-            }
-        }
-        .safeAreaInset(edge: .bottom) { decideBar }
-    }
-
-    /// Decide for me, with what is left of today's picks. The line above it says why the button
-    /// is out for the day, or what went wrong.
-    private var decideBar: some View {
-        VStack(spacing: 8) {
-            if let message = decideError ?? failedMessage {
-                Text(verbatim: message)
-                    .font(.footnote)
-                    .foregroundStyle(.red)
-            } else if decisionsRemaining == 0 {
-                Text("Generate.Ideas.Decide.LimitReached")
-                    .font(.footnote)
-                    .foregroundStyle(.secondary)
-            }
-
-            Button {
-                decide()
-            } label: {
-                HStack(spacing: 8) {
-                    if isDeciding {
-                        ProgressView()
-                    } else {
-                        Image(systemName: "dice")
-                    }
-                    Text("Generate.Ideas.Decide")
-                    if let decisionsRemaining, decisionsRemaining > 0 {
-                        Text(verbatim: String(
-                            format: String(localized: "Generate.Ideas.Decide.Remaining"),
-                            decisionsRemaining
-                        ))
-                        .fontWeight(.regular)
-                    }
-                }
-                .font(.body.weight(.semibold))
-                .foregroundStyle(.white)
-                .frame(maxWidth: .infinity)
-            }
-            .buttonStyle(.glassProminent)
-            .controlSize(.large)
-            .tint(.accentColor)
-            .disabled(isBusy || decisionsRemaining == 0)
-        }
-        .multilineTextAlignment(.center)
-        .padding(.horizontal, 16)
-        .padding(.bottom, 8)
-    }
-
-    private var failedMessage: String? {
-        if case let .failed(message) = generator.state { message } else { nil }
     }
 }

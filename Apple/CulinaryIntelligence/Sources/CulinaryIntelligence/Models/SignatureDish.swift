@@ -3,18 +3,7 @@ import Foundation
 /// A well known dish with an icon drawn for it by hand, shown in place of the dish put together
 /// from parts when a recipe makes it. The titles each dish answers to, in English and Japanese,
 /// and the forms of food its icon can stand for are read from `SignatureDishes.json`.
-///
-/// A title that ends with a dish's title names that dish, since that is where the dish sits in an
-/// English or a Japanese title, and on 160 real recipes from recipe sites this was right for all
-/// but one. A title that has a dish's title somewhere else, such as "Korean Beef Bulgogi Rice
-/// Bowls" or "Lasagna Soup", is put to Apple Intelligence, which sorts the recipe into a form and
-/// a cuisine, and the candidate is drawn when its icon shows that form. The model is not asked
-/// when the title already says: it called chicken enchiladas tacos and a kimchi jjigae a noodle
-/// soup. Asked whether a picture showed the recipe, it said yes to a lasagna soup.
-///
-/// The answer is kept on the recipe's dish with the title it was decided for, and a recipe whose
-/// title has changed is decided again. Until then, and wherever Apple Intelligence cannot run, the
-/// dish the title ends with is drawn.
+/// The model is only asked when the title does not end with a dish's title.
 public nonisolated enum SignatureDish {
     /// The forms a recipe is sorted into. Every form a dish lists is one of these.
     static let forms = [
@@ -151,9 +140,6 @@ public nonisolated enum SignatureDish {
         "DishSignature" + id.split(separator: "-").map { $0.prefix(1).uppercased() + $0.dropFirst() }.joined()
     }
 
-    /// Every dish with a signature icon, by id.
-    public static var ids: Set<String> { Set(table.rules.keys) }
-
     // MARK: - Candidates
 
     /// The dishes a title could name, the one whose title ends nearest the end of the recipe's
@@ -208,7 +194,6 @@ public nonisolated enum SignatureDish {
         }
     }
 
-    /// Whether a title is written in kana or kanji.
     private static func isJapanese(_ title: String) -> Bool {
         title.unicodeScalars.contains { (0x3040...0x30FF).contains($0.value) || (0x4E00...0x9FFF).contains($0.value) }
     }

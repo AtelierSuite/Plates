@@ -1,6 +1,5 @@
 import CulinaryIntelligence
 import SwiftUI
-import UIKit
 
 /// Time, servings, and whether the recipe has been cooked, the way the detail view sums them up.
 struct PaperFacts: View {

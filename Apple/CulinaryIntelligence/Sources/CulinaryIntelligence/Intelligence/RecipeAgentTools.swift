@@ -458,10 +458,7 @@ enum RecipeAgentTools {
             }
         }
 
-        let allIngredients = [recipe.ingredients.supermarket, recipe.ingredients.general, recipe.ingredients.optional]
-            .compactMap { $0 }
-            .flatMap { $0 }
-        for ingredient in allIngredients where ingredient.amount.count > 32 {
+        for ingredient in recipe.allIngredients where ingredient.amount.count > 32 {
             issues.append("Amount for '\(ingredient.item)' is too long for a card ('\(ingredient.amount)'); keep amount concise and move extra detail to note.")
         }
 
@@ -470,7 +467,7 @@ enum RecipeAgentTools {
             title: recipe.title,
             time: recipe.time,
             serves: recipe.serves,
-            ingredients: allIngredients.map { "\($0.amount) \($0.item)" },
+            ingredients: recipe.allIngredients.map { "\($0.amount) \($0.item)" },
             tools: recipe.tools.map(\.name),
             steps: recipe.steps.map { $0.points.joined(separator: " ") },
             problems: recipe.troubleshooting.map { "\($0.problem). \($0.solution)" }

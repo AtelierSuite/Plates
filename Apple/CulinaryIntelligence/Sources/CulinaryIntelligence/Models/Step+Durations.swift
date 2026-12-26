@@ -24,13 +24,13 @@ extension Step {
         return 1
     }
 
-    private static let number = #"(\d+(?:\.\d+)?)"#
+    private static let number = #"(\d+\s+\d+/\d+|\d+/\d+|\d*\s?[½⅓⅔¼¾⅛⅜⅝⅞]|\d+(?:\.\d+)?)"#
     private static let rangeWord = #"(?:to|-|–|~|〜|～|から)"#
-    private static let unit = #"(hours?|hrs?|h|minutes?|mins?|seconds?|secs?|時間|分|秒)(?![A-Za-z])"#
+    private static let unit = #"(hours?|hrs?|h|minutes?|mins?|seconds?|secs?|時間|分(?!の\s*\d)|秒)(?![A-Za-z])"#
 
-    /// A figure, or a range of two, and the unit it is written in.
+    /// A figure, or a range of two, and the unit it is written in. "3分の1" is a third, not a wait.
     private static let amount = try! NSRegularExpression(
-        pattern: number + #"(?:\s*"# + rangeWord + #"\s*"# + number + #")?[\s-]*"# + unit,
+        pattern: #"(?<!分の)"# + number + #"(?:\s*"# + rangeWord + #"\s*"# + number + #")?[\s-]*"# + unit,
         options: [.caseInsensitive]
     )
 
@@ -44,7 +44,7 @@ extension Step {
             guard let figureRange = Range(match.range(at: 1), in: text),
                   let unitRange = Range(match.range(at: 3), in: text),
                   let matchRange = Range(match.range, in: text),
-                  let figure = Double(text[figureRange]) else { continue }
+                  let figure = Recipe.figure(in: Array(text[figureRange]), from: 0)?.value else { continue }
             let unit = unitSeconds(String(text[unitRange]))
             let seconds = Int(figure * Double(unit))
 

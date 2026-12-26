@@ -32,6 +32,45 @@ struct RecipeFinderTests {
         #expect(recipe(["Spaghetti", "Parmesan"]).has(.meatFree))
     }
 
+    @Test(arguments: [("canned-tuna", false), ("katsuobushi", false), ("kamaboko", false), ("kimchi", true)])
+    func preservedFishIsNotMeatFree(_ icon: String, _ isMeatFree: Bool) {
+        let recipe = Recipe(
+            id: "test",
+            title: "Test",
+            time: "20 min",
+            serves: "2",
+            ingredients: IngredientSections(general: [
+                Ingredient(item: "Test", icon: IconCatalog.ingredientPath(for: icon), amount: ""),
+            ]),
+            tools: [],
+            steps: [],
+            troubleshooting: []
+        )
+        #expect(recipe.has(.meatFree) == isMeatFree)
+    }
+
+    @Test func pickingKeepsLinesWithoutAnIconAndRepeatedOnes() {
+        let egg = IconCatalog.ingredientPath(for: "egg")
+        let recipe = Recipe(
+            id: "test",
+            title: "Test",
+            time: "20 min",
+            serves: "2",
+            ingredients: IngredientSections(general: [
+                Ingredient(item: "Eggs", icon: egg, amount: "2"),
+                Ingredient(item: "House spice", icon: "", amount: "1 tsp"),
+                Ingredient(item: "Egg, to serve", icon: egg, amount: "1"),
+                Ingredient(item: "Kimchi", icon: IconCatalog.ingredientPath(for: "kimchi"), amount: "100 g"),
+            ]),
+            tools: [],
+            steps: [],
+            troubleshooting: []
+        )
+        let picked = recipe.ingredientList(in: .ingredients, picking: ["egg", "rice"])
+        #expect(picked.map(\.amount) == ["2", "1 tsp", "1", ""])
+        #expect(picked.last?.icon == IconCatalog.ingredientPath(for: "rice"))
+    }
+
     @Test func pluralNameFindsTheCatalogIngredient() throws {
         let recipe = try recipes("en-US").first { $0.id == "kimchi-fried-rice" }
         #expect(recipe?.carries("eggs") == true)

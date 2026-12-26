@@ -361,7 +361,7 @@ struct ScaleRecipeIntent: AppIntent {
         try PlatesIntents.scale(&found, to: servings)
         found.resizePans(to: String(servings))
         found.serves = String(servings)
-        RecipeStore.shared.save(found)
+        guard RecipeStore.shared.save(found) else { throw PlatesIntentError.saveFailed }
         let text = formatted("Intent.Scale.Done", found.title, servings)
         return .result(value: entity(for: found), dialog: IntentDialog(stringLiteral: text))
     }

@@ -1,4 +1,3 @@
-import CulinaryIntelligence
 import SwiftUI
 
 /// The field at the bottom of the screen where the cook asks for changes to a recipe in their

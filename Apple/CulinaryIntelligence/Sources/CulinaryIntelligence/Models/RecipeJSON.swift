@@ -77,7 +77,6 @@ extension Recipe {
                 ("time", .string(time)),
                 ("serves", .string(serves)),
             ]
-                // Written only when the recipe has been cooked, always as `true`.
                 + (tried == true ? [(key: "tried", value: JSONValue.bool(true))] : [])
                 + (dish.map { [(key: "dish", value: $0.json)] } ?? [])
                 + [
@@ -91,7 +90,6 @@ extension Recipe {
 }
 
 extension IngredientSections {
-    /// A section is written only when it holds entries.
     public var json: JSONValue {
         .object(
             [

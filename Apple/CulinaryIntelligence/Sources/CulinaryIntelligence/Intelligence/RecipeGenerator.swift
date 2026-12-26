@@ -11,8 +11,6 @@ public struct GenerationRequest: Equatable, Sendable {
     public var ingredients: [String] = []
     /// Tool asset names picked from the catalog.
     public var tools: [String] = []
-    /// Set when the cook wants the picks left out, so the model writes from the dish alone.
-    public var ignoresPicks = false
     /// The cook's own words, kept beside a translation of them. The on-device model tells
     /// what 宮保鶏丁 or 親子丼 is made of rather than naming it, and Gemma knows both by name.
     var writtenAs = ""
@@ -20,30 +18,16 @@ public struct GenerationRequest: Equatable, Sendable {
     public init(
         description: String = "",
         ingredients: [String] = [],
-        tools: [String] = [],
-        ignoresPicks: Bool = false
+        tools: [String] = []
     ) {
         self.description = description
         self.ingredients = ingredients
         self.tools = tools
-        self.ignoresPicks = ignoresPicks
     }
 
-    /// Nothing to work from, so there is nothing to ask for. Ignoring the picks is itself an
-    /// ask, so a recipe can be written from nothing else.
+    /// Nothing to work from, so there is nothing to ask for.
     public var isEmpty: Bool {
-        !ignoresPicks && trimmedDescription.isEmpty && ingredients.isEmpty && tools.isEmpty
-    }
-
-    /// The request as the model is given it. The picks stay on the form so the next recipe
-    /// starts from the same shelf, but nothing built from them reaches a prompt while they
-    /// are ignored.
-    var asAsked: GenerationRequest {
-        guard ignoresPicks else { return self }
-        var request = self
-        request.ingredients = []
-        request.tools = []
-        return request
+        trimmedDescription.isEmpty && ingredients.isEmpty && tools.isEmpty
     }
 
     var trimmedDescription: String {
@@ -172,10 +156,10 @@ public struct GenerationProgress: Equatable, Sendable {
     public var title: String?
     public var time: String?
     public var serves: String?
-    public var ingredientCount = 0
-    public var toolCount = 0
-    public var stepCount = 0
-    public var troubleshootingCount = 0
+    public var ingredientCount: Int { ingredients.count }
+    public var toolCount: Int { tools.count }
+    public var stepCount: Int { outline.count }
+    public var troubleshootingCount: Int { problems.count }
     /// The ingredients and tools as they are sorted, each a name with its amount or note.
     public var ingredients: [Line] = []
     public var tools: [Line] = []
@@ -369,6 +353,18 @@ public final class RecipeGenerator {
         String(format: String(culinary: key), arguments: arguments)
     }
 
+    /// Takes in the agent's rows. It knows nothing of the rows the app adds or a card the app has
+    /// since finished, so only new rows and tool results come over.
+    private func merge(_ items: [AgentThreadItem]) {
+        for item in items {
+            if let index = thread.firstIndex(where: { $0.id == item.id }) {
+                if case .tool = item.kind { thread[index] = item }
+            } else {
+                thread.append(item)
+            }
+        }
+    }
+
     /// Updates the latest matching recipe card in the thread, for example after background dish
     /// refinement finishes.
     public func updateRecipeInThread(_ recipe: Recipe) {
@@ -384,7 +380,6 @@ public final class RecipeGenerator {
     /// draft, and submit a structured recipe in one session. On Plates, runs `plan` then `generate`.
     public func start(_ asked: GenerationRequest, context: KitchenContext = KitchenContext()) async -> Outcome? {
         if let keyed = WriterProvider.current.keyedWriter {
-            let request = asked.asAsked
             state = .generating
             progress = GenerationProgress()
             thread = []
@@ -395,11 +390,11 @@ public final class RecipeGenerator {
             agent = session
             do {
                 let result = try await session.start(
-                    request: request,
+                    request: asked,
                     context: context,
                     allowIdeas: true,
                     onProgress: { [weak self] update in self?.progress = update },
-                    onThread: { [weak self] items in self?.thread = items }
+                    onThread: { [weak self] items in self?.merge(items) }
                 )
                 state = .idle
                 switch result {
@@ -412,7 +407,7 @@ public final class RecipeGenerator {
                     observer?.runEnded(progress.activity, succeeded: true)
                     return .ideas(ideas, requestID: UUID().uuidString)
                 }
-            } catch is CancellationError {
+            } catch where error is CancellationError || Task.isCancelled {
                 state = .idle
                 observer?.runEnded(progress.activity, succeeded: false)
                 return nil
@@ -439,6 +434,8 @@ public final class RecipeGenerator {
             if case let .failed(message) = state {
                 updateThreadTool(id: planToolID, detail: message, status: .failed)
                 thread.append(.init(kind: .error(message)))
+            } else {
+                updateThreadTool(id: planToolID, detail: "", status: .failed)
             }
             return nil
         }
@@ -467,14 +464,14 @@ public final class RecipeGenerator {
             let recipe = try await agent.revise(
                 feedback,
                 onProgress: { [weak self] update in self?.progress = update },
-                onThread: { [weak self] items in self?.thread = items }
+                onThread: { [weak self] items in self?.merge(items) }
             )
             trace?.recipe = recipe
             progress.isFinished = true
             state = .idle
             observer?.runEnded(progress.activity, succeeded: true)
             return recipe
-        } catch is CancellationError {
+        } catch where error is CancellationError || Task.isCancelled {
             state = .idle
             observer?.runEnded(progress.activity, succeeded: false)
             return nil
@@ -504,7 +501,7 @@ public final class RecipeGenerator {
         idea: RecipeIdea? = nil,
         context: KitchenContext = KitchenContext()
     ) async -> Recipe? {
-        var request = asked.asAsked
+        var request = asked
         state = .generating
         progress = GenerationProgress()
         observer?.runStarted(progress.activity)
@@ -517,11 +514,12 @@ public final class RecipeGenerator {
                     recipe = try await agent.selectIdea(
                         idea,
                         onProgress: { [weak self] update in self?.progress = update },
-                        onThread: { [weak self] items in self?.thread = items }
+                        onThread: { [weak self] items in self?.merge(items) }
                     )
                 } else {
                     let session = RecipeAgent(writer: keyed)
                     agent = session
+                    thread = []
                     var target = request
                     if let idea {
                         target.description = idea.summary.isEmpty ? idea.title : "\(idea.title): \(idea.summary)"
@@ -531,7 +529,7 @@ public final class RecipeGenerator {
                         context: context,
                         allowIdeas: false,
                         onProgress: { [weak self] update in self?.progress = update },
-                        onThread: { [weak self] items in self?.thread = items }
+                        onThread: { [weak self] items in self?.merge(items) }
                     )
                     guard case let .recipe(built) = result else { throw CloudError.noResponse }
                     recipe = built
@@ -541,7 +539,7 @@ public final class RecipeGenerator {
                 state = .idle
                 observer?.runEnded(progress.activity, succeeded: true)
                 return recipe
-            } catch is CancellationError {
+            } catch where error is CancellationError || Task.isCancelled {
                 state = .idle
                 observer?.runEnded(progress.activity, succeeded: false)
                 return nil
@@ -594,7 +592,7 @@ public final class RecipeGenerator {
             state = .idle
             observer?.runEnded(progress.activity, succeeded: true)
             return recipe
-        } catch is CancellationError {
+        } catch where error is CancellationError || Task.isCancelled {
             endStep(detail: "", status: .failed)
             state = .idle
             observer?.runEnded(progress.activity, succeeded: false)
@@ -784,7 +782,6 @@ public final class RecipeGenerator {
                 entry.section = Self.section(for: entry, line: line)
                 ingredients.append((entry, line))
                 progress.ingredients.append(.init(name: entry.item.withoutLeakedSyntax, detail: entry.amount.withoutLeakedSyntax))
-                progress.ingredientCount = ingredients.count
                 setStep(detail: Self.counted("Generate.Agent.Summary.Sorting", index + 1, written.ingredients.count, entry.item.withoutLeakedSyntax))
             }
             endStep(detail: Self.joined(ingredients.map(\.entry.item.withoutLeakedSyntax)))
@@ -794,7 +791,6 @@ public final class RecipeGenerator {
             if let found {
                 tools = found
                 progress.tools = found.map { .init(name: $0.name, detail: "") }
-                progress.toolCount = found.count
             }
             for (index, line) in written.tools.enumerated() where found == nil {
                 var tool = try await sortLine(
@@ -811,7 +807,6 @@ public final class RecipeGenerator {
                 }
                 tools.append(tool)
                 progress.tools.append(.init(name: tool.name.withoutLeakedSyntax, detail: ""))
-                progress.toolCount = tools.count
                 setStep(detail: Self.counted("Generate.Agent.Summary.Sorting", index + 1, written.tools.count, tool.name.withoutLeakedSyntax))
             }
             // Gemma lists the tins a cake bakes in and leaves out the oven, in every baking
@@ -822,7 +817,6 @@ public final class RecipeGenerator {
                 let oven = GeneratedTool(name: IconCatalog.displayName(for: "oven"), icon: "oven", required: true, note: "")
                 tools.append(oven)
                 progress.tools.append(.init(name: oven.name, detail: ""))
-                progress.toolCount = tools.count
             }
             if found == nil, !written.tools.isEmpty {
                 endStep(detail: Self.joined(tools.map(\.name.withoutLeakedSyntax)))
@@ -863,7 +857,6 @@ public final class RecipeGenerator {
                 }
                 steps.append((step.title.withoutLeakedSyntax, Self.sentences(in: step.text.withoutLeakedSyntax)))
                 progress.outline.append(step.title.withoutLeakedSyntax)
-                progress.stepCount = steps.count
                 setStep(detail: Self.counted("Generate.Agent.Summary.Sorting", index + 1, written.steps.count, step.title.withoutLeakedSyntax))
             }
             endStep(detail: Self.counted("Generate.Agent.Summary.Steps", steps.count))
@@ -877,7 +870,6 @@ public final class RecipeGenerator {
                 )
                 notes.append(note)
                 progress.problems.append(note.problem.withoutLeakedSyntax)
-                progress.troubleshootingCount = notes.count
                 setStep(detail: Self.counted("Generate.Agent.Summary.Sorting", index + 1, written.problems.count, note.problem.withoutLeakedSyntax))
             }
             if !written.problems.isEmpty {
@@ -928,7 +920,7 @@ public final class RecipeGenerator {
         do {
             let title = try await sortLine(GeneratedTitle.self, lines.joined(separator: "\n")).title.withoutLeakedSyntax
             return Self.titleCased(title)
-        } catch is CancellationError {
+        } catch where error is CancellationError || Task.isCancelled {
             throw CancellationError()
         } catch {
             // The guardrails have turned down a dish's own name, "Oyakodon", with every other
@@ -1057,11 +1049,9 @@ public final class RecipeGenerator {
             .map(StructuredStep.init)
             .map { (title: $0.title.withoutLeakedSyntax, points: Self.sentences(in: $0.text.withoutLeakedSyntax)) }
         progress.outline = steps.map(\.title)
-        progress.stepCount = steps.count
         let notes = try content.value([GeneratedContent].self, forProperty: "troubleshooting")
             .map(GeneratedTroubleshooting.init)
         progress.problems = notes.map(\.problem.withoutLeakedSyntax)
-        progress.troubleshootingCount = notes.count
         return (steps, notes)
     }
 
@@ -1130,12 +1120,7 @@ public final class RecipeGenerator {
 
     /// The catalog ingredient a line names outright, when it names one.
     static func namedIngredient(in line: String) -> String? {
-        let words = line.lowercased()
-            .map { $0.isLetter ? String($0) : " " }
-            .joined()
-            .split(separator: " ")
-            .map(String.init)
-            .filter { !measureWords.contains($0) }
+        let words = words(in: line).filter { !measureWords.contains($0) }
         // The longest run wins, and among runs of one length the first: "Salt and pepper" is
         // salt, and "grated Parmesan cheese" is Parmesan rather than cheese.
         for length in stride(from: min(3, words.count), through: 1, by: -1) {
@@ -1219,8 +1204,6 @@ public final class RecipeGenerator {
         Recipe.minutes(in: written).map { "\($0) min" } ?? ""
     }
 
-    /// The serving count as the figures in it: "Makes 4 servings" is "4", and "Serves 4 to 6" is
-    /// "4 to 6".
     /// The serving count, or a range when the two figures are joined as one. Opus has written
     /// "Serves: 2, with about 1 1/2 cups of kaya left over", which is two servings and not two to
     /// one, so a second figure counts only when "to", a dash, "or", or a Japanese range mark joins it.
@@ -1356,9 +1339,7 @@ public final class RecipeGenerator {
                 note: trimmed(tool.note.withoutLeakedSyntax)
             )
         }
-        let ingredients = [sections.supermarket, sections.general, sections.optional]
-            .compactMap { $0 }
-            .flatMap { $0 }
+        let ingredients = sections.all
         return Recipe(
             id: Recipe.makeID(from: sorted.title),
             title: sorted.title,
@@ -1427,7 +1408,7 @@ public final class RecipeGenerator {
         }
     }
 
-    private static func trimmed(_ text: String) -> String? {
+    static func trimmed(_ text: String) -> String? {
         let value = text.trimmingCharacters(in: .whitespacesAndNewlines)
         return value.isEmpty ? nil : value
     }

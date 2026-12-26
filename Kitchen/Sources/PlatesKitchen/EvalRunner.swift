@@ -15,10 +15,8 @@ final class EvalRunner: ObservableObject {
     @Published var status = "Choose llama-server and the GGUF files to begin."
     @Published var isRunning = false
 
-    private var process: Process?
     private var task: Task<Void, Never>?
-    private var downloadTask: Task<Void, Never>?
-    private var port = 0
+    private let server = LlamaServer(logPrefix: "plates-kitchen-llama")
     private let structurer = AppleRecipeStructurer()
     private let sessionURL: URL
 
@@ -57,7 +55,7 @@ final class EvalRunner: ObservableObject {
         }
         downloadingModelID = candidate.id
         status = "Downloading \(candidate.name) from Hugging Face..."
-        downloadTask = Task {
+        Task {
             do {
                 let directory = Self.modelsDirectory
                 try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
@@ -72,7 +70,6 @@ final class EvalRunner: ObservableObject {
                     guard let http = response as? HTTPURLResponse, http.statusCode == 200 else {
                         throw DownloadError.http((response as? HTTPURLResponse)?.statusCode ?? 0)
                     }
-                    try Task.checkCancellation()
                     try FileManager.default.moveItem(at: temporary, to: destination)
                 }
                 setModel(destination, for: candidate)
@@ -81,12 +78,7 @@ final class EvalRunner: ObservableObject {
                 status = "Download failed for \(candidate.name): \(error.localizedDescription)"
             }
             downloadingModelID = nil
-            downloadTask = nil
         }
-    }
-
-    func cancelDownload() {
-        downloadTask?.cancel()
     }
 
     private func saveSession() {
@@ -138,7 +130,8 @@ final class EvalRunner: ObservableObject {
             for candidate in candidates {
                 if Task.isCancelled { break }
                 do {
-                    try await launch(candidate)
+                    status = "Loading \(candidate.name)..."
+                    try await server.launch(executable: serverPath, model: modelPaths[candidate.id]!, concurrency: concurrency)
                     let jobs = EvalCase.all.flatMap { testCase in
                         EvalLanguage.allCases.flatMap { language in
                             (1...max(1, min(repetitions, 10))).map {
@@ -156,7 +149,7 @@ final class EvalRunner: ObservableObject {
                     status = "\(candidate.name): \(error.localizedDescription)"
                     runs.append(EvalRun(id: UUID(), modelID: candidate.id, modelFile: modelPaths[candidate.id] ?? "", caseID: "startup", language: .english, repetition: 0, startedAt: .now, durationSeconds: 0, rawText: "", recipe: nil, checks: [], error: error.localizedDescription, structuringError: nil, structureDurationSeconds: nil, structuredByApple: nil, review: Review()))
                 }
-                stopServer()
+                server.stop()
             }
             isRunning = false
             status = Task.isCancelled ? "Stopped. Results so far are available." : "Finished \(runs.count) runs. Review and export the results."
@@ -166,7 +159,7 @@ final class EvalRunner: ObservableObject {
 
     func stop() {
         task?.cancel()
-        stopServer()
+        server.stop()
     }
 
     func structureSavedOutputs() {
@@ -187,25 +180,21 @@ final class EvalRunner: ObservableObject {
                       let testCase = EvalCase.all.first(where: { $0.id == run.caseID }) else { return nil }
                 return StructuringJob(index: index, run: run, testCase: testCase)
             }
+            var unchanged = 0
             status = "Structuring up to \(min(concurrency, 4)) saved recipes at once"
             await EvalConcurrency.run(jobs, limit: concurrency) { job in
-                let old = job.run
-                let result = await self.structure(old.rawText, for: job.testCase, language: old.language)
-                let updated = EvalRun(
-                    id: old.id, modelID: old.modelID, modelFile: old.modelFile,
-                    caseID: old.caseID, language: old.language, repetition: old.repetition,
-                    startedAt: old.startedAt, durationSeconds: old.durationSeconds,
-                    rawText: old.rawText, recipe: result.recipe, checks: result.checks,
-                    error: nil, structuringError: result.error,
-                    structureDurationSeconds: result.duration, structuredByApple: result.recipe != nil,
-                    review: old.review
-                )
-                return (job.index, updated)
-            } onResult: { index, updated in
-                self.runs[index] = updated
+                (job.index, await self.structure(job.run.rawText, for: job.testCase, language: job.run.language))
+            } onResult: { index, result in
+                if !self.runs[index].restructure(result, cancelled: Task.isCancelled) { unchanged += 1 }
             }
             isRunning = false
-            status = Task.isCancelled ? "Structuring stopped. Completed results are saved." : "Finished structuring saved outputs. Review source fidelity and cooking quality."
+            if Task.isCancelled {
+                status = "Structuring stopped. Completed results are saved."
+            } else if unchanged > 0 {
+                status = "Finished structuring. \(unchanged) could not be structured again and kept their earlier recipe."
+            } else {
+                status = "Finished structuring saved outputs. Review source fidelity and cooking quality."
+            }
             task = nil
         }
     }
@@ -218,49 +207,12 @@ final class EvalRunner: ObservableObject {
         try data.write(to: archive, options: .atomic)
     }
 
-    private func launch(_ candidate: Candidate) async throws {
-        stopServer()
-        port = try LocalServerPort.available()
-        let executable = URL(fileURLWithPath: serverPath)
-        let weights = modelPaths[candidate.id]!
-        let process = Process()
-        process.executableURL = executable
-        process.arguments = ["-m", weights, "--host", "127.0.0.1", "--port", String(port),
-                             "-c", String(4096 * max(1, min(concurrency, 4))),
-                             "--parallel", String(max(1, min(concurrency, 4))), "-ngl", "99"]
-        let log = FileManager.default.temporaryDirectory.appendingPathComponent("plates-kitchen-llama-\(UUID().uuidString).log")
-        FileManager.default.createFile(atPath: log.path, contents: nil)
-        let handle = try FileHandle(forWritingTo: log)
-        process.standardOutput = handle
-        process.standardError = handle
-        try process.run()
-        self.process = process
-        status = "Loading \(candidate.name)..."
-        let health = URL(string: "http://127.0.0.1:\(port)/health")!
-        for _ in 0..<120 {
-            try Task.checkCancellation()
-            if !process.isRunning { throw RunnerError.serverStopped(log.path) }
-            if let (_, response) = try? await URLSession.shared.data(from: health),
-               (response as? HTTPURLResponse)?.statusCode == 200 { return }
-            try await Task.sleep(for: .seconds(1))
-        }
-        throw RunnerError.startupTimeout(log.path)
-    }
-
-    private func stopServer() {
-        if let process, process.isRunning {
-            process.terminate()
-            process.waitUntilExit()
-        }
-        process = nil
-    }
-
     private func generate(_ candidate: Candidate, _ testCase: EvalCase, _ language: EvalLanguage, _ repetition: Int) async -> EvalRun {
         let start = Date.now
         var raw = ""
         var errorText: String?
         do {
-            let url = URL(string: "http://127.0.0.1:\(port)/v1/chat/completions")!
+            let url = URL(string: "http://127.0.0.1:\(server.port)/v1/chat/completions")!
             var request = URLRequest(url: url)
             request.httpMethod = "POST"
             request.timeoutInterval = 180
@@ -288,7 +240,7 @@ final class EvalRunner: ObservableObject {
         let generationDuration = Date.now.timeIntervalSince(start)
         let structured = errorText == nil
             ? await structure(raw, for: testCase, language: language)
-            : (recipe: nil as EvalRecipe?, checks: [String](), error: nil as String?, duration: nil as Double?)
+            : StructuringResult()
         return EvalRun(
             id: UUID(), modelID: candidate.id, modelFile: modelPaths[candidate.id] ?? "",
             caseID: testCase.id, language: language, repetition: repetition, startedAt: start,
@@ -299,13 +251,14 @@ final class EvalRunner: ObservableObject {
         )
     }
 
-    private func structure(_ raw: String, for testCase: EvalCase, language: EvalLanguage) async -> (recipe: EvalRecipe?, checks: [String], error: String?, duration: Double?) {
+    private func structure(_ raw: String, for testCase: EvalCase, language: EvalLanguage) async -> StructuringResult {
         let start = Date.now
         do {
             let recipe = try await structurer.structure(raw, for: testCase, language: language)
-            return (recipe, RecipeChecks.evaluate(recipe, caseID: testCase.id), nil, Date.now.timeIntervalSince(start))
+            return StructuringResult(recipe: recipe, checks: RecipeChecks.evaluate(recipe, caseID: testCase.id),
+                                     duration: Date.now.timeIntervalSince(start))
         } catch {
-            return (nil, [], error.localizedDescription, Date.now.timeIntervalSince(start))
+            return StructuringResult(error: error.localizedDescription, duration: Date.now.timeIntervalSince(start))
         }
     }
 
@@ -329,22 +282,12 @@ private struct StructuringJob: Sendable {
     let testCase: EvalCase
 }
 
-private struct ChatCompletion: Decodable {
-    struct Choice: Decodable { let message: Message }
-    struct Message: Decodable { let content: String? }
-    let choices: [Choice]
-}
-
 private enum RunnerError: LocalizedError {
-    case serverStopped(String)
-    case startupTimeout(String)
     case http(String)
     case empty
 
     var errorDescription: String? {
         switch self {
-        case .serverStopped(let log): "llama-server stopped. See \(log)"
-        case .startupTimeout(let log): "Model did not load within two minutes. See \(log)"
         case .http(let response): "Inference request failed: \(response)"
         case .empty: "The model returned an empty recipe"
         }

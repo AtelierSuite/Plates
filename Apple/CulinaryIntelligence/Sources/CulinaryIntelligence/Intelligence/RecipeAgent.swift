@@ -60,8 +60,9 @@ final class RecipeAgent {
         onProgress: (GenerationProgress) -> Void,
         onThread: ([AgentThreadItem]) -> Void = { _ in }
     ) async throws -> Recipe {
+        lastPreview = nil
         append(.init(kind: .user(idea.title)), onThread: onThread)
-        let prompt = Self.text("Generate.Agent.SelectIdea", idea.title, idea.summary)
+        let prompt = RecipeGenerator.text("Generate.Agent.SelectIdea", idea.title, idea.summary)
         messages.append(.user(prompt))
         let result = try await loop(allowIdeas: false, onProgress: onProgress, onThread: onThread)
         guard case let .recipe(recipe) = result else { throw CloudError.noResponse }
@@ -74,8 +75,10 @@ final class RecipeAgent {
         onProgress: (GenerationProgress) -> Void,
         onThread: ([AgentThreadItem]) -> Void = { _ in }
     ) async throws -> Recipe {
+        // Cleared so a reply in prose is not handed back as the recipe it was meant to change.
+        lastPreview = nil
         append(.init(kind: .user(feedback)), onThread: onThread)
-        let prompt = Self.text("Generate.Agent.Revise", feedback)
+        let prompt = RecipeGenerator.text("Generate.Agent.Revise", feedback)
         messages.append(.user(prompt))
         let result = try await loop(allowIdeas: false, onProgress: onProgress, onThread: onThread)
         guard case let .recipe(recipe) = result else { throw CloudError.noResponse }
@@ -225,27 +228,12 @@ final class RecipeAgent {
 
     private func updateStatus(for toolName: String, progress: inout GenerationProgress) {
         switch toolName {
-        case "read_pantry":
-            progress.stage = .write
-            progress.status = String(culinary: "Generate.Agent.Status.Pantry")
-        case "search_library":
-            progress.stage = .write
-            progress.status = String(culinary: "Generate.Agent.Status.Library")
-        case "lookup_icons":
-            progress.stage = .shopping
-            progress.status = String(culinary: "Generate.Agent.Status.Icons")
-        case "validate_recipe":
-            progress.stage = .shopping
-            progress.status = String(culinary: "Generate.Agent.Status.Validate")
-        case "offer_ideas":
-            progress.stage = .write
-            progress.status = String(culinary: "Generate.Agent.Status.Ideas")
-        case "submit_recipe":
-            progress.stage = .method
-            progress.status = String(culinary: "Generate.Agent.Status.Submit")
-        default:
-            break
+        case "read_pantry", "search_library", "offer_ideas": progress.stage = .write
+        case "lookup_icons", "validate_recipe": progress.stage = .shopping
+        case "submit_recipe": progress.stage = .method
+        default: return
         }
+        progress.status = Self.title(for: toolName)
     }
 
     private func applyPreview(_ recipe: Recipe, to progress: inout GenerationProgress) {
@@ -253,24 +241,17 @@ final class RecipeAgent {
         progress.title = recipe.title
         progress.time = recipe.time
         progress.serves = recipe.serves
-        let allIngredients = [recipe.ingredients.supermarket, recipe.ingredients.general, recipe.ingredients.optional]
-            .compactMap { $0 }
-            .flatMap { $0 }
-        progress.ingredients = allIngredients.map { .init(name: $0.item, detail: $0.amount) }
-        progress.ingredientCount = allIngredients.count
+        progress.ingredients = recipe.allIngredients.map { .init(name: $0.item, detail: $0.amount) }
         progress.tools = recipe.tools.map { .init(name: $0.name, detail: $0.note ?? "") }
-        progress.toolCount = recipe.tools.count
         progress.outline = recipe.steps.map(\.title)
-        progress.stepCount = recipe.steps.count
         progress.problems = recipe.troubleshooting.map(\.problem)
-        progress.troubleshootingCount = recipe.troubleshooting.count
     }
 
     // MARK: - Prompts
 
     private static func systemInstructions(allowIdeas: Bool) -> String {
         let languageRule = Measures.readsJapanese
-            ? text("Generate.Agent.Language")
+            ? RecipeGenerator.text("Generate.Agent.Language")
             : "Write the final recipe and ideas in plain English (US)."
         let unitRule = Measures.readsMetric
             ? "Use metric units (g, ml, cm, °C) and standard spoons (tbsp/tsp or 大さじ/小さじ). Use weights or counts for produce and solids, never cups or milliliters for chopped vegetables."
@@ -309,10 +290,5 @@ final class RecipeAgent {
             lines.append("Draft, validate with validate_recipe, and submit the recipe with submit_recipe.")
         }
         return lines.joined(separator: "\n")
-    }
-
-    private static func text(_ key: String.LocalizationValue, _ arguments: CVarArg...) -> String {
-        let format = String(culinary: key)
-        return arguments.isEmpty ? format : String(format: format, arguments: arguments)
     }
 }
