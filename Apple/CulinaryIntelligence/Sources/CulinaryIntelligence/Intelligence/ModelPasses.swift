@@ -69,22 +69,15 @@ final class ModelPasses {
     /// has turned the pass down, and a pass small enough to run at home never reaches the
     /// cloud at all.
     func run<Value>(
-        tools: [any FoundationModels.Tool] = [],
         instructions: String,
         _ body: (LanguageModelSession) async throws -> Value
     ) async throws -> Value {
         do {
-            return try await body(LanguageModelSession(tools: tools, instructions: instructions))
+            return try await body(LanguageModelSession(instructions: instructions))
         } catch let error as LanguageModelError {
             guard case .contextSizeExceeded = error else { throw error }
             guard cloud.isAvailable else { throw IntelligenceError.tooLarge }
-            return try await body(
-                LanguageModelSession(
-                    model: cloud,
-                    tools: cloud.capabilities.contains(.toolCalling) ? tools : [],
-                    instructions: instructions
-                )
-            )
+            return try await body(LanguageModelSession(model: cloud, instructions: instructions))
         }
     }
 
@@ -104,7 +97,7 @@ final class ModelPasses {
     ) async throws -> Content {
         try await retrying(retries) {
             if let keyed {
-                let json = try await keyed.structured(
+                let json = try await keyed.answer(
                     role ?? sortingRole,
                     system: instructions,
                     prompt: prompt,
@@ -132,7 +125,7 @@ final class ModelPasses {
         role: WriterRole? = nil
     ) async throws -> GeneratedContent {
         if let keyed {
-            let json = try await keyed.structured(
+            let json = try await keyed.answer(
                 role ?? sortingRole,
                 system: instructions,
                 prompt: prompt,
@@ -153,7 +146,7 @@ final class ModelPasses {
     /// One answer in plain text, such as a translation.
     func respondText(to prompt: String, instructions: String, tokenLimit: Int, role: WriterRole) async throws -> String {
         if let keyed {
-            return try await keyed.plain(role, system: instructions, prompt: prompt, maximumTokens: tokenLimit)
+            return try await keyed.answer(role, system: instructions, prompt: prompt, maximumTokens: tokenLimit)
         }
         return try await run(instructions: instructions) { session in
             try await session.respond(

@@ -87,15 +87,12 @@ struct EvalRun: Codable, Sendable {
         let kept = trace.kept ?? written
         let shopping = !trace.sortedWholeShopping
         let method = !trace.sortedWholeMethod
-        let finalIngredients = [recipe.ingredients.supermarket, recipe.ingredients.general, recipe.ingredients.optional]
-            .compactMap { $0 }
-            .reduce(0) { $0 + $1.count }
         return (
             ListCount(
                 written: shopping ? written.ingredients.count : nil,
                 kept: shopping ? kept.ingredients.count : nil,
                 addedByCode: 0,
-                final: finalIngredients
+                final: recipe.allIngredients.count
             ),
             ListCount(
                 written: shopping ? written.tools.count : nil,

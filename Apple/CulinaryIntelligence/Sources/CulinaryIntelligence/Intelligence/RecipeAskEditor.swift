@@ -238,8 +238,6 @@ public final class RecipeAskEditor {
 
     public var isAvailable: Bool { passes.isAvailable }
 
-    public var unavailableReason: LocalizedStringResource? { passes.unavailableReason }
-
     /// Plans changes without generating or saving any rewritten recipe content.
     public func prepare(_ recipe: Recipe, request: String) async {
         guard state != .working else { return }
@@ -258,6 +256,8 @@ public final class RecipeAskEditor {
             plannedRequest = request
             progress.isPlanning = false
             state = .awaitingApproval
+        } catch where error is CancellationError || Task.isCancelled {
+            state = .idle
         } catch {
             state = .failed(error.localizedDescription)
         }
@@ -301,6 +301,10 @@ public final class RecipeAskEditor {
             state = .idle
             observer?.runEnded(progress.activity, succeeded: true)
             return Self.tidied(edited, against: recipe)
+        } catch where error is CancellationError || Task.isCancelled {
+            state = .idle
+            observer?.runEnded(progress.activity, succeeded: false)
+            return nil
         } catch {
             state = .failed(error.localizedDescription)
             observer?.runEnded(progress.activity, succeeded: false)
@@ -373,7 +377,9 @@ public final class RecipeAskEditor {
         let text = halfwidth(request)
         for pattern in counts {
             guard let match = text.firstMatch(of: pattern) else { continue }
-            return String(match.1).map { kanji[$0] ?? String($0) }.joined()
+            let count = String(match.1)
+            if count.first?.isASCII == true { return count }
+            if let value = Recipe.kanjiValue(count) { return String(value) }
         }
         return nil
     }
@@ -404,14 +410,9 @@ public final class RecipeAskEditor {
 
     /// The ways a request writes a serving count, with the count as the first capture.
     private static let counts = [
-        #/([0-9]+|[一二三四五六七八九十])\s*(?:人分|人前|名分|人用)/#,
+        #/([0-9]+|[一二三四五六七八九十百]+)\s*(?:人分|人前|名分|人用)/#,
         #/([0-9]+)\s*(?:servings?|portions?|people|persons)\b/#.ignoresCase(),
         #/\bserves?\s+([0-9]+)\b/#.ignoresCase(),
-    ]
-
-    private static let kanji: [Character: String] = [
-        "一": "1", "二": "2", "三": "3", "四": "4", "五": "5",
-        "六": "6", "七": "7", "八": "8", "九": "9", "十": "10",
     ]
 
     /// The words around a serving count that ask for nothing more.
@@ -1314,7 +1315,7 @@ public final class RecipeAskEditor {
                 for: IconCatalog.resolveIngredient(written.icon, itemName: item)
             ),
             amount: Measures.tidied(Measures.readsJapanese ? Measures.japanese(amount) : amount),
-            note: trimmed(written.note.withoutLeakedSyntax)
+            note: RecipeGenerator.trimmed(written.note.withoutLeakedSyntax)
         )
     }
 
@@ -1324,7 +1325,7 @@ public final class RecipeAskEditor {
             name: name,
             icon: IconCatalog.toolPath(for: IconCatalog.resolveTool(tool.icon, itemName: name)),
             required: required,
-            note: trimmed(tool.note.withoutLeakedSyntax)
+            note: RecipeGenerator.trimmed(tool.note.withoutLeakedSyntax)
         )
     }
 
@@ -1401,11 +1402,6 @@ public final class RecipeAskEditor {
         let name = name.trimmingCharacters(in: .whitespacesAndNewlines)
         guard let first = name.first, first.isLowercase else { return name }
         return first.uppercased() + name.dropFirst()
-    }
-
-    private static func trimmed(_ text: String) -> String? {
-        let value = text.trimmingCharacters(in: .whitespacesAndNewlines)
-        return value.isEmpty ? nil : value
     }
 
     private enum EditError: LocalizedError {

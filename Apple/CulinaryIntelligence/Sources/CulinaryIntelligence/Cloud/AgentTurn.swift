@@ -47,29 +47,20 @@ nonisolated enum AgentMessage: Equatable, Sendable {
     case toolResult(callID: String, name: String, content: String, isError: Bool)
 }
 
-/// The model's response to one agent turn: any prose it wrote, any tools it asked to call, and
-/// why the turn stopped.
+/// The model's response to one agent turn: any prose it wrote and any tools it asked to
+/// call.
 nonisolated struct AgentReply: Equatable, Sendable {
-    enum StopReason: Equatable, Sendable {
-        case endTurn
-        case toolUse
-        case maxTokens
-    }
-
     let text: String
     let toolCalls: [AgentToolCall]
-    let stopReason: StopReason
     let thinking: [AgentThinkingBlock]
 
     init(
         text: String,
         toolCalls: [AgentToolCall],
-        stopReason: StopReason,
         thinking: [AgentThinkingBlock] = []
     ) {
         self.text = text
         self.toolCalls = toolCalls
-        self.stopReason = stopReason
         self.thinking = thinking
     }
 }

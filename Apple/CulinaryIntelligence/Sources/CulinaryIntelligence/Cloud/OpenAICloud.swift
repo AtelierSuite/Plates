@@ -2,19 +2,15 @@ import Foundation
 
 /// What the OpenAI API answered when it did not write, in words a cook can act on.
 public enum OpenAIError: WriterAccountError, Equatable {
-    /// No key has been entered for GPT 6.1 Sol.
     case noKey
-    /// OpenAI did not accept the key.
     case badKey
     /// The cook's OpenAI account has no credit left, or reached a spend or usage limit.
     case noCredit
     /// The key, or the cook's country, is not allowed to use GPT 6.1 Sol.
     case notPermitted
-    /// Too many requests on the cook's account for now.
     case rateLimited
     /// OpenAI is busy, or had a problem of its own.
     case overloaded
-    /// GPT 6.1 Sol declined to write this.
     case refused
     case server(Int, String?)
 
@@ -102,13 +98,13 @@ final class OpenAICloud: KeyedWriter {
         schema: [String: Any]?
     ) -> AsyncThrowingStream<String, Error> {
         streamedText {
-            try await self.send(
+            try await self.sendRaw(body: Self.body(
                 system: system,
                 example: example,
                 prompt: prompt,
                 maximumTokens: maximumTokens,
                 schema: schema
-            )
+            ))
         } text: { try Self.text(inEvent: $0) }
     }
 
@@ -135,23 +131,6 @@ final class OpenAICloud: KeyedWriter {
     }
 
     // MARK: - Requests
-
-    private func send(
-        system: String,
-        example: (ask: String, answer: String)?,
-        prompt: String,
-        maximumTokens: Int,
-        schema: [String: Any]?
-    ) async throws -> URLSession.AsyncBytes {
-        let body = Self.body(
-            system: system,
-            example: example,
-            prompt: prompt,
-            maximumTokens: maximumTokens,
-            schema: schema
-        )
-        return try await sendRaw(body: body)
-    }
 
     private func sendRaw(body: Data) async throws -> URLSession.AsyncBytes {
         guard UserDefaults.standard.bool(forKey: Plates.allowedKey) else { throw CloudError.notAllowed }
@@ -292,7 +271,7 @@ final class OpenAICloud: KeyedWriter {
                     arguments: call.arguments.isEmpty ? "{}" : call.arguments
                 )
             }
-            return AgentReply(text: text, toolCalls: calls, stopReason: calls.isEmpty ? .endTurn : .toolUse)
+            return AgentReply(text: text, toolCalls: calls)
         }
 
         mutating func consume(event payload: String) throws {
@@ -300,8 +279,6 @@ final class OpenAICloud: KeyedWriter {
                   let event = try? JSONDecoder().decode(AgentStreamEvent.self, from: data)
             else { return }
             switch event.type {
-            case "response.output_text.delta":
-                if let piece = event.delta { text += piece }
             case "response.output_item.added":
                 if event.item?.type == "function_call",
                    let itemID = event.item?.id,
@@ -326,27 +303,8 @@ final class OpenAICloud: KeyedWriter {
                     let arguments = event.item?.arguments ?? callsByItemID[itemID]?.arguments ?? ""
                     callsByItemID[itemID] = (callID: callID, name: name, arguments: arguments)
                 }
-            case "response.refusal.delta", "response.refusal.done":
-                throw OpenAIError.refused
-            case "response.incomplete":
-                switch event.response?.incompleteDetails?.reason {
-                case "max_output_tokens": throw CloudError.cutOff
-                case "content_filter": throw OpenAIError.refused
-                default: throw CloudError.noResponse
-                }
-            case "response.failed":
-                let error = event.response?.error
-                throw OpenAIError.from(status: 0, type: nil, code: error?.code, message: error?.message)
-            case "error":
-                let error = event.error
-                throw OpenAIError.from(
-                    status: 0,
-                    type: error?.type,
-                    code: event.code ?? error?.code,
-                    message: event.message ?? error?.message
-                )
             default:
-                break
+                if let piece = try OpenAICloud.text(inEvent: payload) { text += piece }
             }
         }
     }
@@ -369,13 +327,9 @@ final class OpenAICloud: KeyedWriter {
         let delta: String?
         let itemID: String?
         let item: Item?
-        let response: StreamEvent.Response?
-        let code: String?
-        let message: String?
-        let error: Failure.Detail?
 
         enum CodingKeys: String, CodingKey {
-            case type, delta, item, response, code, message, error
+            case type, delta, item
             case itemID = "item_id"
         }
     }

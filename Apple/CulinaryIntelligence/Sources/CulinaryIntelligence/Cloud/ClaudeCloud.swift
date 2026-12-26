@@ -2,19 +2,14 @@ import Foundation
 
 /// What the Anthropic API answered when it did not write, in words a cook can act on.
 public enum ClaudeError: WriterAccountError, Equatable {
-    /// No key has been entered for Claude.
     case noKey
-    /// Anthropic did not accept the key.
     case badKey
-    /// The cook's Anthropic account has no credit left.
     case noCredit
     /// The key is not allowed to use Claude Opus 5.6.
     case notPermitted
-    /// Too many requests on the cook's account for now.
     case rateLimited
     /// Anthropic is busy, or had a problem of its own.
     case overloaded
-    /// Claude declined to write this.
     case refused
     case server(Int, String?)
 
@@ -99,14 +94,14 @@ final class ClaudeCloud: KeyedWriter {
         schema: [String: Any]?
     ) -> AsyncThrowingStream<String, Error> {
         streamedText {
-            try await self.send(
+            try await self.sendRaw(body: Self.body(
                 role,
                 system: system,
                 example: example,
                 prompt: prompt,
                 maximumTokens: maximumTokens,
                 schema: schema
-            )
+            ))
         } text: { try Self.text(inEvent: $0) }
     }
 
@@ -134,25 +129,6 @@ final class ClaudeCloud: KeyedWriter {
     }
 
     // MARK: - Requests
-
-    private func send(
-        _ role: WriterRole,
-        system: String,
-        example: (ask: String, answer: String)?,
-        prompt: String,
-        maximumTokens: Int,
-        schema: [String: Any]?
-    ) async throws -> URLSession.AsyncBytes {
-        let body = Self.body(
-            role,
-            system: system,
-            example: example,
-            prompt: prompt,
-            maximumTokens: maximumTokens,
-            schema: schema
-        )
-        return try await sendRaw(body: body)
-    }
 
     private func sendRaw(body: Data) async throws -> URLSession.AsyncBytes {
         guard UserDefaults.standard.bool(forKey: Plates.allowedKey) else { throw CloudError.notAllowed }
@@ -232,8 +208,11 @@ final class ClaudeCloud: KeyedWriter {
             case let .user(text):
                 flushToolResults()
                 encodedMessages.append(["role": "user", "content": text])
-            case let .assistant(text, toolCalls, thinking):
+            case let .assistant(written, toolCalls, thinking):
                 flushToolResults()
+                let text = written.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty ? "" : written
+                // The API takes no message without content, nor one that ends on thinking.
+                guard !text.isEmpty || !toolCalls.isEmpty else { continue }
                 var blocks: [[String: Any]] = []
                 for block in thinking {
                     switch block {
@@ -301,7 +280,6 @@ final class ClaudeCloud: KeyedWriter {
         private var text = ""
         private var pendingThinking: [Int: AgentThinkingBlock] = [:]
         private var pendingCalls: [Int: (id: String, name: String, arguments: String)] = [:]
-        private var stopReason: AgentReply.StopReason = .endTurn
 
         var reply: AgentReply {
             let thinking = pendingThinking.keys.sorted().compactMap { pendingThinking[$0] }
@@ -312,12 +290,15 @@ final class ClaudeCloud: KeyedWriter {
             return AgentReply(
                 text: text,
                 toolCalls: calls,
-                stopReason: calls.isEmpty ? stopReason : .toolUse,
                 thinking: thinking
             )
         }
 
         mutating func consume(event payload: String) throws {
+            if let piece = try ClaudeCloud.text(inEvent: payload) {
+                text += piece
+                return
+            }
             guard let data = payload.trimmingCharacters(in: .whitespaces).data(using: .utf8),
                   let event = try? JSONDecoder().decode(AgentStreamEvent.self, from: data)
             else { return }
@@ -343,9 +324,7 @@ final class ClaudeCloud: KeyedWriter {
                 }
             case "content_block_delta":
                 guard let delta = event.delta else { return }
-                if delta.type == "text_delta", let piece = delta.text {
-                    text += piece
-                } else if delta.type == "thinking_delta",
+                if delta.type == "thinking_delta",
                           let index = event.index,
                           let piece = delta.thinking,
                           case let .thinking(thought, signature) = pendingThinking[index] {
@@ -362,16 +341,6 @@ final class ClaudeCloud: KeyedWriter {
                     call.arguments += piece
                     pendingCalls[index] = call
                 }
-            case "message_delta":
-                switch event.delta?.stopReason {
-                case "refusal": throw ClaudeError.refused
-                case "max_tokens": throw CloudError.cutOff
-                case "schema_enforcement_failed": throw IntelligenceError.empty
-                case "tool_use": stopReason = .toolUse
-                default: stopReason = .endTurn
-                }
-            case "error":
-                throw ClaudeError.from(status: 0, type: event.error?.type, message: event.error?.message)
             default:
                 break
             }
@@ -390,16 +359,13 @@ final class ClaudeCloud: KeyedWriter {
 
         struct Delta: Decodable {
             let type: String?
-            let text: String?
             let thinking: String?
             let signature: String?
             let partialJSON: String?
-            let stopReason: String?
 
             enum CodingKeys: String, CodingKey {
-                case type, text, thinking, signature
+                case type, thinking, signature
                 case partialJSON = "partial_json"
-                case stopReason = "stop_reason"
             }
         }
 
@@ -407,10 +373,9 @@ final class ClaudeCloud: KeyedWriter {
         let index: Int?
         let contentBlock: ContentBlock?
         let delta: Delta?
-        let error: Failure.Detail?
 
         enum CodingKeys: String, CodingKey {
-            case type, index, delta, error
+            case type, index, delta
             case contentBlock = "content_block"
         }
     }

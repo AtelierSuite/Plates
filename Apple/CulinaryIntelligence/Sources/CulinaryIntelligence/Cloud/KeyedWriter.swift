@@ -74,25 +74,6 @@ extension KeyedWriter {
         try await answer(.edit, system: instructions, prompt: prompt, maximumTokens: maximumTokens)
     }
 
-    // MARK: - Passes
-
-    /// A pass Apple Intelligence would otherwise run, answered as JSON that holds to the pass's
-    /// own schema.
-    func structured(
-        _ role: WriterRole,
-        system: String,
-        prompt: String,
-        schema: [String: Any],
-        maximumTokens: Int
-    ) async throws -> String {
-        try await answer(role, system: system, prompt: prompt, maximumTokens: maximumTokens, schema: schema)
-    }
-
-    /// A pass that answers in plain text, such as a translation.
-    func plain(_ role: WriterRole, system: String, prompt: String, maximumTokens: Int) async throws -> String {
-        try await answer(role, system: system, prompt: prompt, maximumTokens: maximumTokens)
-    }
-
     // MARK: - Deciding
 
     func decide(
@@ -178,8 +159,8 @@ extension KeyedWriter {
         _ role: WriterRole,
         system: String,
         prompt: String,
-        maximumTokens: Int,
-        schema: [String: Any]? = nil
+        schema: [String: Any]? = nil,
+        maximumTokens: Int
     ) async throws -> String {
         var text = ""
         for try await piece in stream(role, system: system, example: nil, prompt: prompt, maximumTokens: maximumTokens, schema: schema) {
