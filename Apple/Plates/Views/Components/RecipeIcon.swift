@@ -9,7 +9,7 @@ struct RecipeIcon: View {
     var outline: Color?
 
     /// The eight directions the silhouette is stamped in to make an edge.
-    private static let directions: [CGSize] = [
+    static let directions: [CGSize] = [
         CGSize(width: 1, height: 0), CGSize(width: -1, height: 0),
         CGSize(width: 0, height: 1), CGSize(width: 0, height: -1),
         CGSize(width: 0.7, height: 0.7), CGSize(width: -0.7, height: 0.7),

@@ -1,4 +1,3 @@
-import CulinaryIntelligence
 import SwiftUI
 
 /// The card at the end of a row that adds to it.

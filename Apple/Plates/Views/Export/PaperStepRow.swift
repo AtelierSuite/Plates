@@ -1,6 +1,5 @@
 import CulinaryIntelligence
 import SwiftUI
-import UIKit
 
 /// A step under its number, in the colour cooking mode gives the same step.
 struct PaperStepRow: View {

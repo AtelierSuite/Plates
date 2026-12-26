@@ -1,6 +1,5 @@
 import CulinaryIntelligence
 import SwiftUI
-import UIKit
 
 /// A recipe drawn as one picture: the same content the detail view shows, in one column and in
 /// ink rather than in the reader's appearance, on a card set in a warm frame. Recipe text is

@@ -1,6 +1,4 @@
-import CulinaryIntelligence
 import SwiftUI
-import UIKit
 
 /// A heading in the accent colour with a rule running out to the margin, over what it heads.
 struct PaperSection<Content: View>: View {

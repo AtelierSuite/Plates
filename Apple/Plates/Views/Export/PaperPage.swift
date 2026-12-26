@@ -1,6 +1,4 @@
-import CulinaryIntelligence
 import SwiftUI
-import UIKit
 
 /// One sheet of a printed recipe, filled from the top, with a band of the accent colour across
 /// the head and the title and page number at the foot.

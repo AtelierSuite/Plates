@@ -1,6 +1,4 @@
-import CulinaryIntelligence
 import SwiftUI
-import UIKit
 
 extension Color {
     /// Paper is white whatever the reader's appearance is, so the ink is written down rather

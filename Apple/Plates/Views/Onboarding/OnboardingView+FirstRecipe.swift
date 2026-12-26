@@ -14,7 +14,6 @@ extension OnboardingView {
             )
 
             TextField("Onboarding.FirstRecipe.Prompt", text: $dish)
-                .focused($isDishFocused)
                 .submitLabel(.go)
                 .onSubmit { createFirstRecipe() }
                 .padding(.horizontal)

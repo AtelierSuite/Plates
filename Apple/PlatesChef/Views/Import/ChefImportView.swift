@@ -7,12 +7,8 @@ struct ChefImportView: View {
 
     @State private var recipe: ChefRecipe?
     @State private var isLoading = true
-    @State private var failure: Failure?
+    @State private var failure: RecipePageLoader.LoadError?
     @State private var saveFailed = false
-
-    private enum Failure {
-        case noURL, unsupportedURL, downloadFailed, noRecipe
-    }
 
     var body: some View {
         NavigationStack {
@@ -77,15 +73,8 @@ struct ChefImportView: View {
         do {
             recipe = try await RecipePageLoader.load(from: items)
             failure = nil
-        } catch let error as RecipePageLoader.LoadError {
-            switch error {
-            case .noURL: failure = .noURL
-            case .unsupportedURL: failure = .unsupportedURL
-            case .downloadFailed: failure = .downloadFailed
-            case .noRecipe: failure = .noRecipe
-            }
         } catch {
-            failure = .downloadFailed
+            failure = error as? RecipePageLoader.LoadError ?? .downloadFailed
         }
         isLoading = false
     }

@@ -1,6 +1,4 @@
-import CulinaryIntelligence
 import SwiftUI
-import UIKit
 
 /// The three ways a recipe leaves the app: as the file the app itself reads, as a picture, or
 /// as pages to print.

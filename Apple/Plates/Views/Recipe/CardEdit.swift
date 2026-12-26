@@ -1,5 +1,4 @@
 import CulinaryIntelligence
-import SwiftUI
 
 /// One card being edited: which list it is in and where in that list it sits.
 struct CardEdit: Identifiable {
