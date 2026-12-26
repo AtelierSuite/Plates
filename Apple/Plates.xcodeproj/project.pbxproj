@@ -76,6 +76,7 @@
 				CardStyle.swift,
 				Models/ConfirmationRecipe.swift,
 				Views/Confirmation/RecipeConfirmationView.swift,
+				Views/SummaryCell.swift,
 			);
 			target = E4B000000000000000000003 /* PlatesActivity */;
 		};

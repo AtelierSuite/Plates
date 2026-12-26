@@ -97,26 +97,11 @@ struct RecipeConfirmationView<Header: View>: View {
     private var summary: some View {
         Grid(horizontalSpacing: 12) {
             GridRow {
-                summaryCell("Recipe.Detail.Time", value: recipe.time)
-                summaryCell("Recipe.Detail.Serves", value: recipe.serves)
-                summaryCell("Recipe.Detail.Tried", value: recipe.tried ? "✓" : "×")
+                SummaryCell(label: "Recipe.Detail.Time") { Text(verbatim: recipe.time) }
+                SummaryCell(label: "Recipe.Detail.Serves") { Text(verbatim: recipe.serves) }
+                SummaryCell(label: "Recipe.Detail.Tried") { Text(verbatim: recipe.tried ? "✓" : "×") }
             }
         }
-    }
-
-    private func summaryCell(_ label: LocalizedStringResource, value: String) -> some View {
-        VStack(spacing: 4) {
-            Text(verbatim: value)
-                .font(.title3.weight(.semibold))
-            Text(label)
-                .font(.caption)
-                .foregroundStyle(.secondary)
-                .multilineTextAlignment(.center)
-        }
-        .padding(.vertical, 12)
-        .padding(.horizontal, 8)
-        .frame(maxWidth: .infinity, maxHeight: .infinity)
-        .cardBackground()
     }
 
     private func itemCard(_ item: ConfirmationRecipe.Item) -> some View {

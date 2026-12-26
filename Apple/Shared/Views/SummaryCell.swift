@@ -1,4 +1,3 @@
-import CulinaryIntelligence
 import SwiftUI
 
 /// Time, servings, or whether the recipe has been cooked.
