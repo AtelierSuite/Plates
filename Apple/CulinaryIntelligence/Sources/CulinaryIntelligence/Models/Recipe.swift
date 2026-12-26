@@ -66,31 +66,40 @@ public nonisolated struct Recipe: Decodable, Identifiable, Hashable {
     /// The minutes a written time comes to, read out of text such as "25 min", "1 h 30 min",
     /// or "25分". A range keeps its later figure, so "10 to 15 min" is a quarter of an hour.
     public static func minutes(in time: String) -> Int? {
-        var counts: [(value: Int, unit: String)] = []
-        let text = time.lowercased()
-        var index = text.startIndex
-        while index < text.endIndex {
-            guard text[index].isNumber else {
-                index = text.index(after: index)
+        var counts: [(value: Double, unit: String)] = []
+        let characters = Array(time.lowercased())
+        var index = 0
+        while index < characters.count {
+            guard let figure = figure(in: characters, from: index) else {
+                if !counts.isEmpty { counts[counts.count - 1].unit.append(characters[index]) }
+                index += 1
                 continue
             }
-            let numberEnd = text[index...].firstIndex { !$0.isNumber } ?? text.endIndex
-            let unitEnd = text[numberEnd...].firstIndex(where: \.isNumber) ?? text.endIndex
-            counts.append((
-                Int(text[index..<numberEnd]) ?? 0,
-                text[numberEnd..<unitEnd].trimmingCharacters(in: .whitespaces)
-            ))
-            index = unitEnd
+            counts.append((figure.value, ""))
+            index = figure.end
         }
         guard !counts.isEmpty else { return nil }
-        let hours = counts.last { isHours($0.unit) }?.value ?? 0
-        let minutes = counts.last { !isHours($0.unit) }?.value ?? 0
-        return hours * 60 + minutes
+        var hours = 0.0
+        var minutes = 0.0
+        for (index, count) in counts.enumerated() {
+            if isHours(count.unit) {
+                // "1 to 2 hours" and "45 min to 1 hour" start with a figure this one replaces.
+                if index > 0, startsRange(counts[index - 1].unit) { minutes = 0 }
+                hours = count.value
+            } else {
+                minutes = count.value
+            }
+        }
+        return Int(exactly: (hours * 60 + minutes).rounded())
     }
 
-    /// Whether a figure was written in hours rather than minutes.
+    private static func startsRange(_ unit: String) -> Bool {
+        unit.contains(#/(?:\b(?:to|or)|[-–~〜～]|から)\s*$/#)
+    }
+
     private static func isHours(_ unit: String) -> Bool {
-        unit.hasPrefix("h") || unit.hasPrefix("時")
+        let unit = unit.trimmingCharacters(in: .whitespaces)
+        return unit.hasPrefix("h") || unit.hasPrefix("時")
     }
 }
 
@@ -105,6 +114,8 @@ public nonisolated struct IngredientSections: Decodable, Hashable {
         self.general = general
         self.optional = optional
     }
+
+    public var all: [Ingredient] { (supermarket ?? []) + (general ?? []) + (optional ?? []) }
 
     public var isEmpty: Bool {
         (supermarket?.isEmpty ?? true) && (general?.isEmpty ?? true) && (optional?.isEmpty ?? true)
@@ -283,11 +294,10 @@ extension Recipe {
         var last: Double?
         var index = 0
         while index < characters.count {
-            guard characters[index].isNumber else {
+            guard let figure = figure(in: characters, from: index) else {
                 index += 1
                 continue
             }
-            let figure = number(in: characters, from: index)
             last = figure.value
             index = figure.end
         }
@@ -317,59 +327,128 @@ extension Recipe {
         var result = ""
         var index = 0
         while index < characters.count {
-            guard characters[index].isNumber else {
+            guard let figure = figure(in: characters, from: index) else {
                 result.append(characters[index])
                 index += 1
                 continue
             }
-            let figure = number(in: characters, from: index)
             result.append(format(figure.value * factor))
             index = figure.end
         }
         return result
     }
 
-    /// The figure written at `start` and where it ends. A figure is a whole number or a
-    /// decimal, a fraction such as "1/2", or the two together as "1 1/2".
-    private static func number(in characters: [Character], from start: Int) -> (value: Double, end: Int) {
+    /// The figure written at `start` and where it ends, or nil when none starts there. A figure
+    /// is a whole number or a decimal, a fraction such as "1/2", "½", or "3分の1", the two
+    /// together as "1 1/2", or a kanji count such as "二個". Full width figures read the same.
+    static func figure(in characters: [Character], from start: Int) -> (value: Double, end: Int)? {
         var index = start
 
-        func digits() -> Double? {
-            let begin = index
-            while index < characters.count, characters[index].isNumber { index += 1 }
-            if index + 1 < characters.count, characters[index] == ".", characters[index + 1].isNumber {
-                index += 1
-                while index < characters.count, characters[index].isNumber { index += 1 }
-            }
-            guard index > begin else { return nil }
-            return Double(String(characters[begin..<index]))
+        func character(_ position: Int) -> Character? {
+            characters.indices.contains(position) ? halfWidth(characters[position]) : nil
         }
 
-        guard var value = digits() else { return (0, start + 1) }
-        if index < characters.count, characters[index] == "/" {
-            let slash = index
-            index += 1
-            if let denominator = digits(), denominator != 0 {
-                value /= denominator
-            } else {
-                index = slash
-            }
-        } else if index + 1 < characters.count, characters[index] == " ", characters[index + 1].isNumber {
-            let space = index
-            let whole = value
-            index += 1
-            if let numerator = digits(), index < characters.count, characters[index] == "/" {
-                index += 1
-                if let denominator = digits(), denominator != 0 {
-                    value = whole + numerator / denominator
+        func isDigit(_ position: Int) -> Bool {
+            character(position).map { $0.isASCII && $0.isNumber } ?? false
+        }
+
+        func digits() -> Double? {
+            var text = ""
+            while let next = character(index) {
+                if isDigit(index) {
+                    text.append(next)
+                } else if next == ".", !text.isEmpty, !text.contains("."), isDigit(index + 1) {
+                    text.append(next)
+                } else if next == ",", !text.isEmpty, !text.contains("."),
+                          (1...3).allSatisfy({ isDigit(index + $0) }), !isDigit(index + 4) {
+                    // A thousands comma, as in "1,000 ml".
                 } else {
-                    index = space
+                    break
                 }
+                index += 1
+            }
+            return Double(text)
+        }
+
+        func denominator() -> Double? {
+            guard character(index) == "/" || character(index) == "\u{2044}" else { return nil }
+            index += 1
+            return digits().flatMap { $0 > 0 ? $0 : nil }
+        }
+
+        func sign(_ position: Int) -> Double? {
+            guard let value = character(position)?.unicodeScalars.first?.properties.numericValue,
+                  value > 0, value < 1 else { return nil }
+            return value
+        }
+
+        if let value = sign(start) { return (value, start + 1) }
+        if let count = kanjiCount(in: characters, from: start) { return count }
+        guard let value = digits() else { return nil }
+        let end = index
+        if let below = denominator() { return (value / below, index) }
+        if value > 0, character(end) == "分", character(end + 1) == "の" {
+            index = end + 2
+            if let above = digits() { return (above / value, index) }
+        }
+        let next = character(end) == " " ? end + 1 : end
+        if let part = sign(next) { return (value + part, next + 1) }
+        if next > end {
+            index = next
+            if let above = digits(), let below = denominator() { return (value + above / below, index) }
+        }
+        return (value, end)
+    }
+
+    private static func halfWidth(_ character: Character) -> Character {
+        guard let scalar = character.unicodeScalars.first, character.unicodeScalars.count == 1 else { return character }
+        switch scalar.value {
+        case 0xFF01...0xFF5E: return Unicode.Scalar(scalar.value - 0xFEE0).map(Character.init) ?? character
+        case 0x3000: return " "
+        default: return character
+        }
+    }
+
+    /// A kanji numeral only counts something beside a counter or a spoon. In "一口大" or "千切り"
+    /// it is part of a word.
+    private static func kanjiCount(in characters: [Character], from start: Int) -> (value: Double, end: Int)? {
+        guard kanjiFigures[characters[start]] != nil,
+              start == 0 || kanjiFigures[characters[start - 1]] == nil else { return nil }
+        let end = characters[start...].firstIndex { kanjiFigures[$0] == nil } ?? characters.count
+        let before = String(characters[..<start].suffix(3))
+        let after = String(characters[end...].prefix(3).map(halfWidth))
+        let isCount = ["さじ", "匙", "カップ"].contains(where: before.hasSuffix)
+            || counters.contains(where: after.hasPrefix) && !after.hasPrefix("つ切")
+        guard isCount, let value = kanjiValue(String(characters[start..<end])) else { return nil }
+        return (Double(value), end)
+    }
+
+    private static let counters = [
+        "つ", "個", "コ", "本", "枚", "片", "かけ", "切れ", "束", "把", "株", "玉", "房", "粒", "滴", "節", "丁",
+        "匹", "尾", "杯", "合", "缶", "袋", "箱", "瓶", "パック", "カップ", "握り", "掴み", "人", "名", "時間",
+        "グラム", "リットル", "g", "ml", "cc",
+    ]
+
+    private static let kanjiFigures: [Character: Int] = [
+        "一": 1, "二": 2, "三": 3, "四": 4, "五": 5, "六": 6, "七": 7, "八": 8, "九": 9, "十": 10, "百": 100,
+    ]
+
+    /// A number written in kanji, such as "十二" or "二十", or nil when it is not one number.
+    static func kanjiValue(_ text: String) -> Int? {
+        var total = 0
+        var digit: Int?
+        for character in text {
+            guard let figure = kanjiFigures[character] else { return nil }
+            if figure >= 10 {
+                total += (digit ?? 1) * figure
+                digit = nil
+            } else if digit == nil {
+                digit = figure
             } else {
-                index = space
+                return nil
             }
         }
-        return (value, index)
+        return total + (digit ?? 0)
     }
 
     /// A scaled figure written back out: whole where it lands on one, and cut to two places
@@ -379,6 +458,8 @@ extension Recipe {
         if abs(rounded.rounded() - rounded) < 0.001 {
             return String(Int(rounded.rounded()))
         }
-        return rounded.formatted(.number.precision(.fractionLength(0...2)))
+        return rounded.formatted(
+            .number.precision(.fractionLength(0...2)).grouping(.never).locale(Locale(identifier: "en_US_POSIX"))
+        )
     }
 }

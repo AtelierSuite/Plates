@@ -31,9 +31,7 @@ extension Recipe {
         ingredientList(in: .ingredients)
     }
 
-    public var allIngredients: [Ingredient] {
-        ingredientList(in: .ingredients) + ingredientList(in: .optionalIngredients)
-    }
+    public var allIngredients: [Ingredient] { ingredients.all }
 
     public var tags: [RecipeTag] {
         RecipeTag.allCases.filter(has)
@@ -47,7 +45,11 @@ extension Recipe {
         }
     }
 
-    private static let meatIcons: Set<String> = Set(IngredientCategory.meat.icons + IngredientCategory.seafood.icons)
+    /// Fish the catalog keeps among the preserved ingredients.
+    private static let preservedFish = ["canned-tuna", "kamaboko", "katsuobushi"]
+    private static let meatIcons: Set<String> = Set(
+        IngredientCategory.meat.icons + IngredientCategory.seafood.icons + preservedFish
+    )
     private static let meatNames: [String] = meatIcons.flatMap {
         [$0.replacingOccurrences(of: "-", with: " "), IconCatalog.displayName(for: $0)]
     }

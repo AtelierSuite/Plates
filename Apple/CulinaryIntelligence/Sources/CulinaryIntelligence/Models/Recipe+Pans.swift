@@ -2,11 +2,8 @@ import Foundation
 
 /// The pans and pots of a recipe, sized in code when its serving count changes.
 ///
-/// Asked to write a pan's note again for a new count, the on-device model wrote "Food goes in it
-/// in batches" over every note, pots included, and dropped what the notes said. Asked to write
-/// the steps that fry or boil again, it left them as they were, or cut a frying time the step
-/// said not to cut. A size and a number of batches are arithmetic, so code works them out from
-/// the size the note gives, and the note itself is left as written.
+/// Sizes and batches are arithmetic, so code works them out. A model asked to do it dropped what
+/// the notes said.
 extension Recipe {
     /// The pans and pots sized for a new serving count, read against the count the recipe is
     /// written for now. Each pan or pot whose size changes gets a line at the end of its note,
@@ -140,7 +137,7 @@ extension Recipe {
     /// Minutes written in one step point, taking the upper figure of a range ("6 to 8 minutes" or "6分から8分" -> 8).
     static func stepMinutes(in text: String) -> Int {
         var sum = 0
-        for match in text.matches(of: #/(?:\d+\s*(?:minutes?|mins?|分)?\s*(?:to|or|から|~|〜|-)\s*)?(\d+)\s*(?:minutes?|mins?\b|分)/#.ignoresCase()) {
+        for match in text.matches(of: #/(?:\d+\s*(?:minutes?|mins?|分)?\s*(?:to|or|から|~|〜|-)\s*)?(\d+)\s*(?:minutes?|mins?\b|分(?!の\s*\d))/#.ignoresCase()) {
             sum += Int(match.1) ?? 0
         }
         return sum

@@ -244,25 +244,13 @@ enum DraftCheck: String, CaseIterable, Sendable {
         let text = line.reduce(into: "") { text, character in text += fractions[character] ?? String(character) }
         let figure = #/^\s*(\d+\s+\d+/\d+|\d+/\d+|\d+(?:\.\d+)?)(?:\s*(?:to|-)\s*(?:\d+\s+\d+/\d+|\d+/\d+|\d+(?:\.\d+)?))?\s*(teaspoons?|tsps?|tablespoons?|tbsps?|cups?|grams?|g|kilograms?|kg|ounces?|oz)\b/#
             .ignoresCase()
-        guard let match = text.firstMatch(of: figure), let value = number(String(match.1)) else { return nil }
+        guard let match = text.firstMatch(of: figure), let value = Amounts.number(String(match.1)) else { return nil }
         let unit = match.2.lowercased()
         if unit.hasPrefix("t") { return (value, unit.contains("ble") || unit.hasPrefix("tb") ? "tbsp" : "tsp") }
         if unit.hasPrefix("c") { return (value, "cup") }
         if unit.hasPrefix("k") { return (value * 1000, "g") }
         if unit.hasPrefix("o") { return (value * 28, "g") }
         return (value, "g")
-    }
-
-    /// A figure as written: "2", "1.5", "1/2", or "1 1/2".
-    private static func number(_ text: String) -> Double? {
-        text.split(separator: " ").reduce(0.0 as Double?) { total, part in
-            guard let total else { return nil }
-            let fraction = part.split(separator: "/")
-            if fraction.count == 2, let top = Double(fraction[0]), let bottom = Double(fraction[1]), bottom != 0 {
-                return total + top / bottom
-            }
-            return Double(part).map { total + $0 }
-        }
     }
 
     // MARK: - Heat and time
