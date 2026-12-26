@@ -970,23 +970,6 @@
         }
       }
     },
-    "Generate.Ideas.Footer" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "en-US" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Tap a dish to write its recipe."
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "料理をタップすると、そのレシピを書きます。"
-          }
-        }
-      }
-    },
     "Generate.Ideas.Header" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -3551,6 +3534,23 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "%1$@、%2$@人分"
+          }
+        }
+      }
+    },
+    "Recipe.Save.Error" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en-US" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Could Not Save Recipe"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "レシピを保存できませんでした"
           }
         }
       }

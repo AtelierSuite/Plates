@@ -156,16 +156,16 @@ final class RecipeStore {
     /// without a dish, from the share extension or the samples, has one worked out before it is
     /// written, and Clef's answer replaces it once it comes back, the way a generated recipe's
     /// dish is asked.
-    /// A new recipe is drawn as well when Claude or GPT writes, unless it is a sample.
+    /// A new recipe is drawn as well when Claude or GPT writes.
     @discardableResult
-    func save(_ recipe: Recipe, isNew: Bool = false, drawsDish: Bool = true) -> Bool {
+    func save(_ recipe: Recipe, isNew: Bool = false) -> Bool {
         guard let directory else { return false }
         let recipe = isNew ? prepared(recipe) : recipe
         do {
             try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
             try recipe.fileContents().write(to: url(for: recipe.id, in: directory), options: .atomic)
             load()
-            if isNew, drawsDish { drawDish(for: recipe) }
+            if isNew { drawDish(for: recipe) }
             return true
         } catch {
             loadError = error.localizedDescription
@@ -194,18 +194,17 @@ final class RecipeStore {
     }
 
     /// Redraws a recipe's dish the way the writer draws it: the writer draws it again, or the
-    /// drawing is taken away and the dish is worked out from its parts.
-    func redrawDish(for recipe: Recipe) async throws -> Recipe {
-        guard let directory else { return recipe }
+    /// drawing is taken away and the dish is worked out from its parts. Only the dish comes back,
+    /// and only when it is one to write, since the recipe may have been edited meanwhile.
+    func redrawDish(for recipe: Recipe) async throws -> Dish? {
+        guard let directory else { return nil }
         if DishDrawing.isAvailable {
             let data = try await DishDrawing.draw(for: recipe)
             DrawnDishes.shared.store(data, for: recipe.id, in: directory)
-            return recipe
+            return nil
         }
         DrawnDishes.shared.remove(for: recipe.id, in: directory)
-        var redrawn = recipe
-        redrawn.dish = await Dish.asked(for: recipe, seed: UUID().uuidString)
-        return redrawn
+        return await Dish.asked(for: recipe, seed: UUID().uuidString)
     }
 
     /// A new recipe with an id of its own, and a dish when it came without one.
@@ -244,12 +243,6 @@ final class RecipeStore {
         load()
     }
 
-    func delete(atOffsets offsets: IndexSet, in list: [Recipe]) {
-        for index in offsets {
-            delete(list[index])
-        }
-    }
-
     /// Copies the recipes bundled with the app into the current folder, but only into an empty
     /// one. The samples ship in every language the app is written in, so the reader's language is
     /// the one that gets copied over. Each sample's dish was drawn once by Claude, and the drawing
@@ -264,9 +257,10 @@ final class RecipeStore {
         ) ?? []
         for url in urls {
             guard let data = try? Data(contentsOf: url),
-                  let recipe = try? decoder.decode(Recipe.self, from: data) else { continue }
-            guard save(recipe, isNew: true, drawsDish: false) else { continue }
-            if let drawing = Bundle.main.url(forResource: recipe.id, withExtension: "png"),
+                  let sample = try? decoder.decode(Recipe.self, from: data) else { continue }
+            let recipe = prepared(sample)
+            guard save(recipe) else { continue }
+            if let drawing = Bundle.main.url(forResource: sample.id, withExtension: "png"),
                let data = try? Data(contentsOf: drawing) {
                 DrawnDishes.shared.store(data, for: recipe.id, in: directory)
             }
@@ -277,11 +271,18 @@ final class RecipeStore {
         directory.appending(path: "\(id).json", directoryHint: .notDirectory)
     }
 
+    /// An id no recipe has, in the library or in the folder. Another device may have added a file
+    /// since the last load, and a file that could not be read is still someone's recipe.
     private func uniqueID(for recipe: Recipe) -> String {
+        func isTaken(_ id: String) -> Bool {
+            if recipes.contains(where: { $0.id == id }) { return true }
+            guard let directory else { return false }
+            return FileManager.default.fileExists(atPath: url(for: id, in: directory).path(percentEncoded: false))
+        }
         let base = recipe.id.isEmpty ? Recipe.makeID(from: recipe.title) : recipe.id
-        guard recipes.contains(where: { $0.id == base }) else { return base }
+        guard isTaken(base) else { return base }
         var suffix = 2
-        while recipes.contains(where: { $0.id == "\(base)-\(suffix)" }) {
+        while isTaken("\(base)-\(suffix)") {
             suffix += 1
         }
         return "\(base)-\(suffix)"

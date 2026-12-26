@@ -46,6 +46,7 @@ struct MainView: View {
     @State private var path = NavigationPath()
     /// The title a recipe written by hand starts with, once the recipe sheet is gone.
     @State private var byHandTitle: String?
+    @State private var saveError: String?
 
     var body: some View {
         NavigationStack(path: $path) {
@@ -83,7 +84,7 @@ struct MainView: View {
                     DefaultToolbarItem(kind: .search, placement: .bottomBar)
                     ToolbarSpacer(.fixed, placement: .bottomBar)
                     ToolbarItem(placement: .bottomBar) {
-                        Button(action: newRecipe) {
+                        Button { newRecipe() } label: {
                             Label(newRecipeTitle, systemImage: "plus")
                         }
                     }
@@ -125,6 +126,7 @@ struct MainView: View {
         .onChange(of: router.recipeID, initial: true) { openRequestedRecipe() }
         .onChange(of: router.newDish, initial: true) { startRequestedRecipe() }
         .onChange(of: isShowingSheet, initial: true) { router.cover("main", isShown: isShowingSheet) }
+        .errorAlert("Recipe.Save.Error", message: $saveError)
         // A request that came while something was open waits for it to close.
         .onChange(of: router.isCovered) {
             openRequestedRecipe()
@@ -171,11 +173,7 @@ struct MainView: View {
     private func startRequestedRecipe() {
         guard let dish = router.newDish, !router.isCovered else { return }
         router.newDish = nil
-        if isGenerationAllowed {
-            generation = Generation(dish: dish)
-        } else {
-            writeByHand(titled: dish)
-        }
+        newRecipe(dish)
     }
 
     private var newRecipeTitle: LocalizedStringKey {
@@ -183,11 +181,11 @@ struct MainView: View {
     }
 
     /// The recipe sheet when recipes are generated, and a blank recipe when they are not.
-    private func newRecipe() {
+    private func newRecipe(_ dish: String = "") {
         if isGenerationAllowed {
-            generation = Generation()
+            generation = Generation(dish: dish)
         } else {
-            writeByHand(titled: "")
+            writeByHand(titled: dish)
         }
     }
 
@@ -204,7 +202,10 @@ struct MainView: View {
             steps: [],
             troubleshooting: []
         )
-        guard let created = store.create(recipe) else { return }
+        guard let created = store.create(recipe) else {
+            saveError = store.loadError ?? ""
+            return
+        }
         path.append(ByHand(recipe: created))
     }
 
@@ -217,13 +218,7 @@ struct MainView: View {
     /// The recipe sheet waits for onboarding to be gone, since one sheet cannot open over
     /// another that is closing.
     private func openFirstRecipe() {
-        if !firstDish.isEmpty {
-            if isGenerationAllowed {
-                generation = Generation(dish: firstDish)
-            } else {
-                writeByHand(titled: firstDish)
-            }
-        }
+        if !firstDish.isEmpty { newRecipe(firstDish) }
         firstDish = ""
         openNextImport()
     }
@@ -255,8 +250,7 @@ struct MainView: View {
     /// the cook was busy waits its turn rather than covering what they were doing. Onboarding
     /// asked for by URL goes first.
     private func openNextImport() {
-        guard sharedImport == nil, generation == nil, !isOnboarding, !isShowingLimits,
-              !isShowingInventory, !isShowingAIProcessing, !isShowingWriter else { return }
+        guard !isShowingSheet else { return }
         if isOnboardingRequested {
             isOnboardingRequested = false
             isOnboarding = true
@@ -369,7 +363,7 @@ struct MainView: View {
                 Text("Recipe.List.Empty.Description.ByHand")
             }
         } actions: {
-            Button(newRecipeTitle, action: newRecipe)
+            Button(newRecipeTitle) { newRecipe() }
                 .buttonStyle(.borderedProminent)
             Button("Menu.AddSamples") { store.addSampleRecipes() }
         }

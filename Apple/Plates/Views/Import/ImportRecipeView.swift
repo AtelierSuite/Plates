@@ -18,6 +18,7 @@ struct ImportRecipeView: View {
     @State private var editor = RecipeAskEditor(observer: GenerationActivity.edit)
     @State private var revision = ""
     @State private var revisionError: String?
+    @State private var saveError: String?
 
     var body: some View {
         NavigationStack {
@@ -52,7 +53,11 @@ struct ImportRecipeView: View {
                 ToolbarItem(placement: .confirmationAction) {
                     if let draft {
                         Button("Shared.Save") {
-                            if store.finish(shared, saving: draft) { dismiss() }
+                            if store.finish(shared, saving: draft) {
+                                dismiss()
+                            } else {
+                                saveError = store.loadError ?? ""
+                            }
                         }
                         .disabled(isBusy)
                     }
@@ -78,17 +83,8 @@ struct ImportRecipeView: View {
                 }
             }
         }
-        .alert(
-            "Edit.Ask.Title",
-            isPresented: Binding(
-                get: { revisionError != nil },
-                set: { if !$0 { revisionError = nil } }
-            )
-        ) {
-            Button("Shared.Done", role: .cancel) {}
-        } message: {
-            Text(verbatim: revisionError ?? "")
-        }
+        .errorAlert("Edit.Ask.Title", message: $revisionError)
+        .errorAlert("Recipe.Save.Error", message: $saveError)
         .interactiveDismissDisabled(isBusy || draft != nil)
         // Sorting runs a pass for every line, so the screen is held awake while it does.
         .onChange(of: isBusy) { UIApplication.shared.isIdleTimerDisabled = isBusy }
