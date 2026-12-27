@@ -119,9 +119,18 @@ struct MainView: View {
             RecipeWriterView()
         }
         .onAppear {
+            #if DEBUG && ATELIER_SCREENSHOTS && targetEnvironment(simulator)
+            if path.isEmpty, let view = UserDefaults.standard.string(forKey: "ScreenshotScreen") {
+                if view == "tomato", let pasta = store.recipes.first(where: { $0.id == "club-pasta" }) {
+                    path.append(pasta)
+                }
+                if view == "inventory" { isShowingInventory = true }
+            }
+            #else
             store.importSharedRecipes()
             if !onboardingCompleted { isOnboarding = true }
             openNextImport()
+            #endif
         }
         .onChange(of: router.recipeID, initial: true) { openRequestedRecipe() }
         .onChange(of: router.newDish, initial: true) { startRequestedRecipe() }
@@ -136,11 +145,13 @@ struct MainView: View {
             guard url.scheme == "plates", url.host() == "onboardme" else { return }
             onboardAgain()
         }
+        #if !(DEBUG && ATELIER_SCREENSHOTS && targetEnvironment(simulator))
         .onChange(of: scenePhase) {
             guard scenePhase == .active else { return }
             store.importSharedRecipes()
             openNextImport()
         }
+        #endif
     }
 
     /// What the recipe sheet opens with. It is handed over whole, since a sheet shown from a

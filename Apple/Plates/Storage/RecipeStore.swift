@@ -26,10 +26,15 @@ final class RecipeStore {
     private let decoder = JSONDecoder()
 
     init() {
+        #if DEBUG && ATELIER_SCREENSHOTS && targetEnvironment(simulator)
+        location = .onMyIPhone
+        recipes = ScreenshotMenu.recipes
+        #else
         let stored = UserDefaults.standard.string(forKey: Self.locationKey)
         let saved = stored.flatMap(StorageLocation.init(rawValue:)) ?? .onMyIPhone
         location = saved.isAvailable ? saved : .onMyIPhone
         load()
+        #endif
     }
 
     /// The folder currently in use, falling back to the local Documents folder when iCloud is unavailable.
