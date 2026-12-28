@@ -151,6 +151,20 @@ struct RecipeDetailView: View {
         // The inventory is changed from the popover and from the main screen, so it is read
         // again whenever either could have changed it.
         .onAppear(perform: readInventory)
+        #if DEBUG && ATELIER_SCREENSHOTS && targetEnvironment(simulator)
+        .task {
+            switch UserDefaults.standard.string(forKey: "ScreenshotScreen") {
+            case "tips":
+                isShowingTroubleshooting = true
+            case "edit":
+                isEditing = true
+                editingStep = ListEdit(index: 0)
+            case "shopping":
+                checking = .ingredients
+            default: break
+            }
+        }
+        #endif
         .userActivity(RecipeEntity.activityType) { activity in
             activity.title = recipe.title
             activity.appEntityIdentifier = EntityIdentifier(for: RecipeEntity.self, identifier: recipe.id)
