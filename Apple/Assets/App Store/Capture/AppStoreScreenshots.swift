@@ -1,4 +1,5 @@
 import Foundation
+import ImageIO
 import XCTest
 
 struct Stage {
@@ -36,7 +37,11 @@ final class AppStoreScreenshots: XCTestCase {
             "01-list": Stage("Abydos Breakfast Toast", "アビドスの朝トースト", ["-ScreenshotScreen", "list"]),
             "02-detail": Stage("Start cooking", "調理を始める", tomato),
             "03-cook": Stage("Prep the tomatoes", "トマトの下ごしらえ", tomato, [.tap("Start cooking", "調理を始める")]),
-            "04-inventory": Stage("Choose pantry items", "常備品を選択", ["-ScreenshotScreen", "inventory"])
+            "04-inventory": Stage("Choose pantry items", "常備品を選択", ["-ScreenshotScreen", "inventory"]),
+            "05-search": Stage("Garden Club Salad", "園芸部のサラダ", ["-ScreenshotScreen", "search"]),
+            "06-tips": Stage("sauce is watery", "ソースが水っぽい", ["-ScreenshotScreen", "tips"]),
+            "07-edit": Stage("Step", "手順", ["-ScreenshotScreen", "edit"]),
+            "08-shopping": Stage("Do you have the ingredients?", "材料は足りていますか？", ["-ScreenshotScreen", "shopping"])
         ]
     }
 
@@ -75,9 +80,9 @@ final class AppStoreScreenshots: XCTestCase {
         let plan = try XCTUnwrap(environment["SCREENSHOT_IDS"]).split(separator: ",").map(String.init)
         let only = Set((environment["ONLY"] ?? "").split(separator: ",").map(String.init))
         XCTAssertEqual(Set(plan), Set(stages.keys))
-        XCTAssertTrue((3...10).contains(plan.count))
+        XCTAssertTrue(plan.count == 8)
         XCTAssertTrue(only.isSubset(of: Set(plan)))
-        guard only.isSubset(of: Set(plan)), Set(plan) == Set(stages.keys), (3...10).contains(plan.count) else { return }
+        guard only.isSubset(of: Set(plan)), Set(plan) == Set(stages.keys), plan.count == 8 else { return }
         var first = true
         for name in plan where only.isEmpty || only.contains(name) {
             print("Staging \(device)/\(language)/\(name)")
@@ -173,14 +178,41 @@ final class AppStoreScreenshots: XCTestCase {
         }
     }
 
+    func showsDynamicIsland(_ data: Data) throws -> Bool {
+        guard device == "iPhone" else { return false }
+        let source = try XCTUnwrap(CGImageSourceCreateWithData(data as CFData, nil))
+        let image = try XCTUnwrap(CGImageSourceCreateImageAtIndex(source, 0, nil))
+        let row = CGRect(x: 0, y: image.height * 31 / 1000, width: image.width, height: 1)
+        let strip = try XCTUnwrap(image.cropping(to: row))
+        let bitmap = try XCTUnwrap(CGContext(data: nil, width: image.width, height: 1, bitsPerComponent: 8,
+                                             bytesPerRow: 0, space: CGColorSpaceCreateDeviceGray(),
+                                             bitmapInfo: CGImageAlphaInfo.none.rawValue))
+        bitmap.draw(strip, in: CGRect(x: 0, y: 0, width: image.width, height: 1))
+        let pixels = try XCTUnwrap(bitmap.data).assumingMemoryBound(to: UInt8.self)
+        func black(_ percent: Int) -> Bool { pixels[image.width * percent / 100] < 8 }
+        return !black(32) && !black(68) && [40, 46, 50, 58, 61].allSatisfy(black)
+    }
+
     func capture(_ name: String) throws {
-        let pending = directory.appendingPathComponent(".\(name)-\(UUID().uuidString).png")
-        defer { try? FileManager.default.removeItem(at: pending) }
-        try drive(["screenshot", pending.path, "--pixel-density", device == "iPhone" ? "3" : "2",
-                   "--normalize-status-bar"])
-        let data = try Data(contentsOf: pending)
-        XCTAssertGreaterThan(data.count, 10000)
-        try data.write(to: directory.appendingPathComponent("\(name).png"), options: .atomic)
+        for attempt in 1...6 {
+            let pending = directory.appendingPathComponent(".\(name)-\(UUID().uuidString).png")
+            defer { try? FileManager.default.removeItem(at: pending) }
+            try drive(["screenshot", pending.path, "--pixel-density", device == "iPhone" ? "3" : "2",
+                       "--normalize-status-bar"])
+            let data = try Data(contentsOf: pending)
+            if try showsDynamicIsland(data) {
+                guard attempt < 6 else { return XCTFail("Simulator kept drawing its hardware overlay on \(name)") }
+                print("Waiting for the simulator overlay to clear on \(name)")
+                try drive(["wait", "stable", "500", "30000"])
+                let stage = try XCTUnwrap(stages[name])
+                let tree = try waitForLabel(localized(stage.english, stage.japanese))
+                guard tree.contains(identifier) else { return XCTFail("Unexpected foreground app for \(name)") }
+                continue
+            }
+            XCTAssertGreaterThan(data.count, 10000)
+            try data.write(to: directory.appendingPathComponent("\(name).png"), options: .atomic)
+            return
+        }
     }
 }
 

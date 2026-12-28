@@ -1,6 +1,10 @@
 # Plates screenshots
 
-Run these commands from this directory. The Swift composer lists the shot IDs and both localized headlines in display order.
+Each device has eight scenes in English and Japanese. The mobile images fill the canvas edge to edge. The composer adds no text or device frame.
+
+iPhone uses 1242 × 2688 pixels. To export at the original 1206 × 2622 resolution, run `./compose.swift "iPhone 6.3"`. iPad uses 2064 × 2752 pixels.
+
+Run these commands from this directory. The list shows the device, shot ID and both scene names in display order. The names are for review only.
 
 ```sh
 ./compose.swift --list
@@ -27,4 +31,32 @@ DEVICE=iPad SKIP_BUILD=1 ./capture.sh en ja
 
 Use SCREENSHOT_ROOT to direct raw captures and exports to a separate directory. Without it, Raw and the device folders here are used. Keep the same root for capture, composition and verification. Set ONLY to a comma-separated list of IDs for retakes. Use SKIP_BUILD=1 only with a current build. DERIVED_DATA must be outside the project.
 
-Verification checks the exact ID sets in English and Japanese, distinct captures, one-line headlines, glyph bounds, canvas size, RGB opacity and the complete rendered output. Review the images together for content, localization and unexpected UI before using them.
+The Swift verifier checks scene counts, matching IDs in both languages, distinct captures, canvas size and RGB opacity. It recomposes each export and compares the pixels. Inspect the native UI in both languages for legibility, missing content, open alerts and cropping. The older images in `Archive` are excluded.
+
+## Shot list
+
+### iPhone
+
+| ID | English | 日本語 |
+| --- | --- | --- |
+| `01-list` | Your recipe box | あなたのレシピ帳 |
+| `02-detail` | Check the ingredients | 材料と分量を確認 |
+| `03-cook` | One step at a time | 手順をひとつずつ |
+| `04-inventory` | Check your pantry | 台所の在庫を管理 |
+| `05-search` | Recipe search | レシピを検索 |
+| `06-tips` | Cooking tips | 調理のヒント |
+| `07-edit` | Recipe editor | レシピを編集 |
+| `08-shopping` | Shopping list | 買い物リスト |
+
+### iPad
+
+| ID | English | 日本語 |
+| --- | --- | --- |
+| `01-list` | Your recipe box | あなたのレシピ帳 |
+| `02-detail` | Check the ingredients | 材料と分量を確認 |
+| `03-cook` | One step at a time | 手順をひとつずつ |
+| `04-inventory` | Check your pantry | 台所の在庫を管理 |
+| `05-search` | Recipe search | レシピを検索 |
+| `06-tips` | Cooking tips | 調理のヒント |
+| `07-edit` | Recipe editor | レシピを編集 |
+| `08-shopping` | Shopping list | 買い物リスト |

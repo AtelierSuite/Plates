@@ -121,7 +121,11 @@ struct MainView: View {
         .onAppear {
             #if DEBUG && ATELIER_SCREENSHOTS && targetEnvironment(simulator)
             if path.isEmpty, let view = UserDefaults.standard.string(forKey: "ScreenshotScreen") {
-                if view == "tomato", let pasta = store.recipes.first(where: { $0.id == "club-pasta" }) {
+                if view == "search" {
+                    search = Locale.preferredLanguages.first?.hasPrefix("ja") == true ? "部" : "Club"
+                }
+                if ["tomato", "tips", "edit", "shopping"].contains(view),
+                   let pasta = store.recipes.first(where: { $0.id == "club-pasta" }) {
                     path.append(pasta)
                 }
                 if view == "inventory" { isShowingInventory = true }

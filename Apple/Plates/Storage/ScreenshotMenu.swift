@@ -12,6 +12,11 @@ enum ScreenshotMenu {
         Pantry.ingredients = ["tomato", "garlic", "cheese", "lemon", "egg", "rice", "spaghetti", "mushroom",
                               "chicken", "spring-onion", "salmon", "basil", "olive-oil", "salt", "pepper", "honey"]
         Pantry.tools = ["pot", "pan", "knife", "spatula", "bowl", "colander", "cutting-board", "whisk"]
+        let stage = UserDefaults.standard.string(forKey: "ScreenshotScreen")
+        if stage == "inventory" {
+            Pantry.ingredients = ["tomato", "garlic", "cheese", "lemon", "egg", "basil", "sugar", "salt", "pepper", "honey"]
+        }
+        if stage == "shopping" { Pantry.ingredients = ["olive-oil", "salt", "pepper"] }
         let dishes: [(String, String, String, Int, [String])] = [
             ("pasta", "Clubroom Tomato Pasta", "部室のトマトパスタ", 20, ["tomato", "spaghetti", "garlic", "basil"]),
             ("toast", "Abydos Breakfast Toast", "アビドスの朝トースト", 10, ["bread", "avocado", "egg", "pepper"]),
@@ -21,13 +26,13 @@ enum ScreenshotMenu {
             ("salmon", "Harbor Salmon Bowl", "港町のサーモン丼", 15, ["salmon", "rice", "avocado", "cucumber"]),
             ("jam", "Library Parfait", "図書委員のベリーパフェ", 10, ["yogurt", "blueberry", "raspberry", "honey"]),
             ("bread", "Midori’s Sandwich", "ミドリのたまごサンド", 15, ["egg", "bread", "butter", "cucumber"]),
-            ("cookies", "Seminar Cookies", "セミナーのクッキー", 30, ["flour", "butter", "chocolate", "egg"]),
-            ("soup", "Pumpkin Soup", "かぼちゃのスープ", 25, ["pumpkin", "milk", "onion", "butter"]),
-            ("lemon", "Schale Lemon Cake", "シャーレのレモンケーキ", 45, ["lemon", "flour", "sugar", "egg"]),
+            ("cookies", "Seminar Choc Chip Cookies", "セミナーのチョコチップクッキー", 30, ["flour", "butter", "chocolate", "egg"]),
+            ("soup", "Café Minestrone", "カフェのミネストローネ", 25, ["tomato", "carrot", "onion", "celery"]),
+            ("lemon", "Schale Lemon Crepes", "シャーレのレモンクレープ", 25, ["lemon", "flour", "milk", "egg"]),
             ("salad", "Garden Club Salad", "園芸部のサラダ", 10, ["tomato", "cucumber", "arugula", "olives"]),
             ("risotto", "Fuuka’s Risotto", "フウカのリゾット", 30, ["rice", "mushroom", "cheese", "onion"]),
             ("stew", "Winter Club Stew", "冬合宿のシチュー", 40, ["carrot", "broccoli", "potato", "cream"]),
-            ("pie", "Apple Pie for Two", "ふたりのアップルパイ", 50, ["apple", "flour", "butter", "sugar"]),
+            ("quiche", "Afternoon Quiche", "ふたりのキッシュ", 50, ["spinach", "egg", "bacon", "cream"]),
             ("noodles", "Game Lab Noodles", "開発部の焼きそば", 15, ["egg-noodles", "carrot", "bean-sprouts", "yakisoba-sauce"])
         ]
         let fresh = [
@@ -47,6 +52,28 @@ enum ScreenshotMenu {
             Tool(name: text("Cutting board", "まな板"), icon: "cutting-board", required: true),
             Tool(name: text("Frying pan", "フライパン"), icon: "pan", required: true),
             Tool(name: text("Pot", "鍋"), icon: "pot", required: true)
+        ]
+        let tips = [
+            Troubleshooting(
+                problem: text("The sauce is watery", "ソースが水っぽい"),
+                solution: text("Simmer uncovered until a spoon leaves a short trail in the pan.",
+                               "ふたを取って煮詰めます。スプーンでなぞった跡が一瞬残ればできあがりです。")
+            ),
+            Troubleshooting(
+                problem: text("The tomatoes taste sharp", "トマトの酸味が強い"),
+                solution: text("Let the tomatoes soften for another two minutes. Add a little olive oil and taste again.",
+                               "さらに2分ほど火を通し、オリーブオイルを少し加えて味を見ます。")
+            ),
+            Troubleshooting(
+                problem: text("The spaghetti sticks together", "麺がくっつく"),
+                solution: text("Toss the spaghetti with a spoonful of cooking water before adding the cheese.",
+                               "チーズを加える前に、ゆで汁をスプーン1杯加えて麺をほぐします。")
+            ),
+            Troubleshooting(
+                problem: text("The basil has lost its aroma", "バジルの香りが弱い"),
+                solution: text("Save a few leaves for the table. Tear them over each plate just before serving.",
+                               "仕上げ用に葉を数枚残しておき、食べる直前にちぎって散らします。")
+            )
         ]
         let steps = [
             Step(title: text("Prep the tomatoes", "トマトの下ごしらえ"),
@@ -70,7 +97,8 @@ enum ScreenshotMenu {
                                 serves: "2", tried: index % 3 == 0,
                                 ingredients: index == 0 ? IngredientSections(supermarket: fresh, general: basics)
                                     : IngredientSections(supermarket: ingredients),
-                                tools: index == 0 ? tools : [], steps: index == 0 ? steps : [], troubleshooting: [])
+                                tools: index == 0 ? tools : [], steps: index == 0 ? steps : [],
+                                troubleshooting: index == 0 && stage == "tips" ? tips : [])
             recipe.dish = Dish.planned(for: recipe, seed: recipe.id)
             return recipe
         }
